@@ -31,6 +31,8 @@
     --bg-overlay: rgba(11, 13, 22, 0.85);
     --diff-removed-text: #fda4af;
     --diff-added-text: #a7f3d0;
+    --logo-gradient: linear-gradient(135deg, #ffffff 0%, #a5b4fc 100%);
+    --welcome-title-gradient: linear-gradient(135deg, #ffffff 0%, var(--accent-blue) 100%);
     
     --radius-sm: 4px;
     --radius-md: 8px;
@@ -66,6 +68,12 @@ body.light-theme {
     --bg-overlay: rgba(248, 250, 252, 0.85);
     --diff-removed-text: #be123c;
     --diff-added-text: #047857;
+    --logo-gradient: linear-gradient(135deg, #0f172a 0%, #2563eb 100%);
+    --welcome-title-gradient: linear-gradient(135deg, #0f172a 0%, var(--accent-blue) 100%);
+}
+
+body.light-theme .logo-glow {
+    opacity: 0.18;
 }
 
 /* RESET & CORE BASE */
@@ -258,7 +266,7 @@ h1, h2, h3, h4, h5, h6 {
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.02em;
-    background: linear-gradient(135deg, #ffffff 0%, #a5b4fc 100%);
+    background: var(--logo-gradient);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }
@@ -638,7 +646,7 @@ h1, h2, h3, h4, h5, h6 {
     font-size: 32px;
     font-weight: 800;
     margin-bottom: 12px;
-    background: linear-gradient(135deg, #ffffff 0%, var(--accent-blue) 100%);
+    background: var(--welcome-title-gradient);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }
