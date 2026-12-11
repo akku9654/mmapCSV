@@ -37,6 +37,9 @@ document.addEventListener('DOMContentLoaded', () => {
         dirList: document.getElementById('dir-list'),
         dirUpBtn: document.getElementById('dir-up-btn'),
         toggleSidebarBtn: document.getElementById('toggle-sidebar-btn'),
+        themeToggleBtn: document.getElementById('theme-toggle-btn'),
+        themeIconSun: document.getElementById('theme-icon-sun'),
+        themeIconMoon: document.getElementById('theme-icon-moon'),
         sidebarPanel: document.getElementById('sidebar-panel'),
         fileSearchInput: document.getElementById('file-search-input'),
         
@@ -105,9 +108,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // INITIALIZATION
     function init() {
+        initTheme();
         registerEvents();
         loadWorkspaceFromLocalStorage();
         fetchCacheInfo();
+    }
+
+    // THEME MANAGEMENT
+    function applyTheme(theme) {
+        const isLight = theme === 'light';
+        document.body.classList.toggle('light-theme', isLight);
+        document.body.classList.toggle('dark-theme', !isLight);
+        if (el.themeIconSun && el.themeIconMoon) {
+            el.themeIconSun.classList.toggle('hidden', isLight);
+            el.themeIconMoon.classList.toggle('hidden', !isLight);
+        }
+        if (el.themeToggleBtn) {
+            el.themeToggleBtn.title = isLight ? 'Switch to Dark Theme' : 'Switch to Light Theme';
+        }
+        localStorage.setItem('mmapcsv_theme', isLight ? 'light' : 'dark');
+    }
+
+    function initTheme() {
+        const savedTheme = localStorage.getItem('mmapcsv_theme') || 'dark';
+        applyTheme(savedTheme);
     }
 
     // LOCAL STORAGE HANDLING
@@ -175,6 +199,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (el.toggleSidebarBtn) {
             el.toggleSidebarBtn.addEventListener('click', () => {
                 el.sidebarPanel.classList.toggle('collapsed');
+            });
+        }
+
+        // Light / Dark theme toggle
+        if (el.themeToggleBtn) {
+            el.themeToggleBtn.addEventListener('click', () => {
+                const isCurrentlyLight = document.body.classList.contains('light-theme');
+                applyTheme(isCurrentlyLight ? 'dark' : 'light');
             });
         }
 

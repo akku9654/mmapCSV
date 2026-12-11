@@ -27,12 +27,45 @@
     --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 8px 16px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 16px 32px rgba(0, 0, 0, 0.6);
+    --bg-card-glass: rgba(17, 20, 34, 0.65);
+    --bg-overlay: rgba(11, 13, 22, 0.85);
+    --diff-removed-text: #fda4af;
+    --diff-added-text: #a7f3d0;
     
     --radius-sm: 4px;
     --radius-md: 8px;
     --radius-lg: 12px;
     --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
     --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.light-theme {
+    --bg-main: #f8fafc;
+    --bg-panel: #ffffff;
+    --bg-header: #f1f5f9;
+    --bg-hover: #e2e8f0;
+    --bg-active: #dbeafe;
+
+    --accent-blue: #2563eb;
+    --accent-blue-glow: rgba(37, 99, 235, 0.25);
+    --accent-green: #059669;
+    --accent-green-glow: rgba(5, 150, 105, 0.2);
+    --accent-red: #e11d48;
+
+    --border-color: #cbd5e1;
+    --border-highlight: #94a3b8;
+
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+    --shadow-md: 0 6px 16px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 16px 32px rgba(15, 23, 42, 0.16);
+    --bg-card-glass: rgba(255, 255, 255, 0.85);
+    --bg-overlay: rgba(248, 250, 252, 0.85);
+    --diff-removed-text: #be123c;
+    --diff-added-text: #047857;
 }
 
 /* RESET & CORE BASE */
@@ -592,7 +625,7 @@ h1, h2, h3, h4, h5, h6 {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at center, #15192c 0%, var(--bg-main) 70%);
+    background: radial-gradient(circle at center, var(--bg-header) 0%, var(--bg-main) 70%);
 }
 
 .workspace-welcome {
@@ -624,7 +657,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .feature-card {
-    background-color: rgba(17, 20, 34, 0.65);
+    background-color: var(--bg-card-glass);
     border: 1px solid var(--border-color);
     backdrop-filter: blur(10px);
     border-radius: var(--radius-lg);
@@ -853,7 +886,7 @@ h1, h2, h3, h4, h5, h6 {
 .loader-overlay {
     position: absolute;
     inset: 0;
-    background-color: rgba(11, 13, 22, 0.85);
+    background-color: var(--bg-overlay);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1426,12 +1459,12 @@ aside.sidebar.collapsed {
 /* DIFF HIGHLIGHTS */
 .diff-cell-removed {
     background-color: rgba(244, 63, 94, 0.15);
-    color: #fda4af;
+    color: var(--diff-removed-text);
     text-decoration: line-through;
 }
 .diff-cell-added {
     background-color: rgba(16, 185, 129, 0.15);
-    color: #a7f3d0;
+    color: var(--diff-added-text);
 }
 
 /* DRAGGABLE HEADERS STYLING */
