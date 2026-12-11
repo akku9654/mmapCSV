@@ -10,6 +10,24 @@ Built with **Python Flask** on the backend and **Vanilla JS & CSS** on the front
 
 ---
 
+## 📸 Screenshots & Demo
+
+![mmapCSV Demo](docs/screenshots/demo.gif)
+
+### Dark Mode (1,000,000-row CSV)
+![mmapCSV Dark Mode](docs/screenshots/dark-mode.png)
+
+### Light Mode
+![mmapCSV Light Mode](docs/screenshots/light-mode.png)
+
+### Global Folder Search (SSE Streaming)
+![mmapCSV Global Search](docs/screenshots/global-search.png)
+
+### Scoped Find & Replace
+![mmapCSV Find & Replace](docs/screenshots/find-replace.png)
+
+---
+
 ## 🚀 The Problem & The Solution
 
 **The Problem:** Traditional spreadsheet applications (Excel, Google Sheets) or basic web readers load entire CSV datasets into system memory (RAM). When dealing with large CSV files (e.g., 50MB to 5GB+), this leads to high memory utilization, browser freezing, lag, and crashes.

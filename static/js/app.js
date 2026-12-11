@@ -74,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
         searchStatusText: document.getElementById('search-status-text'),
         searchEmptyState: document.getElementById('search-empty-state'),
         searchResultsTableContainer: document.getElementById('search-results-table-container'),
+        searchResultsBody: document.getElementById('search-results-body'),
         cacheSizeDisplay: document.getElementById('cache-size-display'),
         clearCacheBtn: document.getElementById('clear-cache-btn'),
         shutdownServerBtn: document.getElementById('shutdown-server-btn'),
