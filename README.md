@@ -1,5 +1,7 @@
 # mmapCSV (High-Performance & Memory-Efficient)
 
+[![CI](https://github.com/akku9654/mmapCSV/actions/workflows/ci.yml/badge.svg)](https://github.com/akku9654/mmapCSV/actions/workflows/ci.yml)
+
 A lightweight, extremely fast desktop-grade single-page web application (SPA) for browsing, indexing, searching, and editing massive CSV files containing millions of rows. 
 
 Built with **Python Flask** on the backend and **Vanilla JS & CSS** on the frontend, this app is engineered to run on consumer hardware with a constant, tiny memory footprint regardless of file size.
