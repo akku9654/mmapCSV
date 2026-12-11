@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mmapCSV</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <!-- Google Fonts: Outfit for headers, Inter for tabular data -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <!-- FRONTEND LOGIC -->
+    <script src="/static/js/app.js" defer></script>
+</head>
+<body class="dark-theme">
+    <div id="app">
+        <!-- TOP APP BAR -->
+        <header class="app-header">
+            <div class="logo-section">
+                <button id="toggle-sidebar-btn" class="btn-icon-only" title="Toggle Sidebar" style="margin-right: 8px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                </button>
+                <div class="logo-glow"></div>
+                <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <path d="M8 13h8M8 17h8"/>
+                </svg>
+                <div class="logo-text">
+                    <span class="logo-main">mmapCSV</span>
+                </div>
+            </div>
+            
+            <div class="folder-control-section">
+                <span class="folder-label">Workspace:</span>
+                <div class="path-input-container">
+                    <input type="text" id="workspace-path-input" placeholder="Select a folder or enter absolute path...">
+                    <button id="browse-folder-btn" class="btn btn-secondary">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        Browse Folder
+                    </button>
+                </div>
+            </div>
+            
+            <div class="header-actions">
+                <button id="find-replace-modal-btn" class="btn btn-secondary" style="margin-right: 8px;" title="Find and replace text">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.64A9 9 0 0 0 20.49 15"/>
+                    </svg>
+                    Find & Replace
+                </button>
+                <button id="global-search-tab-btn" class="btn btn-primary" title="Search across all files in the folder">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    Global Search
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN LAYOUT -->
+        <div class="workspace-body">
+            <!-- SIDEBAR -->
+            <aside id="sidebar-panel" class="sidebar">
+                <div class="sidebar-header">
+                    <h3>CSV FILES (<span id="total-files-count">0</span>)</h3>
+                    <button id="refresh-files-btn" class="btn-icon-only" title="Refresh files list">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="sidebar-search-container">
+                    <div class="search-input-wrapper filter-wrapper">
+                        <svg class="search-field-icon filter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                        <input type="text" id="file-search-input" placeholder="Find files...">
+                    </div>
+                </div>
+                
+                <div class="files-list-container">
+                    <div id="no-files-msg" class="empty-state-msg">
+                        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <p>No workspace folder selected.</p>
+                        <button id="sidebar-browse-btn" class="btn btn-sm btn-primary mt-2">Select Folder</button>
+                    </div>
+                    <ul id="csv-files-list" class="csv-files-list">
+                        <!-- CSV File items will be dynamically generated here -->
+                    </ul>
+                </div>
+                
+                <div class="sidebar-footer">
+                    <div class="stats-item">
+                        <span class="label">Cache Engine:</span>
+                        <span class="val text-success">Binary Offset (mmap)</span>
+                    </div>
+                    <div class="stats-item">
+                        <span class="label">Memory Mode:</span>
+                        <span class="val text-success">O(1) Constant</span>
+                    </div>
+                    <div class="stats-item" style="margin-top: 8px; border-top: 1px solid var(--border-color); padding-top: 8px;">
+                        <span class="label">Index Cache:</span>
+                        <span id="cache-size-display" class="val text-success">0 Bytes</span>
+                    </div>
+                    <button id="clear-cache-btn" class="btn btn-secondary btn-sm" style="width: 100%; margin-top: 8px; font-size: 11px;" title="Clear index cache files">
+                        Clear Cache
+                    </button>
+                    <button id="shutdown-server-btn" class="btn btn-danger btn-sm" style="width: 100%; margin-top: 8px; font-size: 11px;" title="Shut down Python server process">
+                        Shutdown Server
+                    </button>
+                </div>
+            </aside>
+
+            <!-- CONTENT WINDOW -->
+            <main class="content-window">
+                <!-- TABS CONTAINER -->
+                <div id="tabs-bar" class="tabs-bar">
+                    <!-- Tab buttons will be dynamically generated here -->
+                    <div id="no-tabs-msg" class="no-tabs-placeholder">
+                        Open a file from the sidebar to preview
+                    </div>
+                </div>
+
+                <!-- MAIN WORK AREA -->
+                <div class="work-area">
+                    <!-- EMPTY WORKSPACE PLACEHOLDER -->
+                    <div id="empty-workspace" class="empty-workspace">
+                        <div class="workspace-welcome">
+                            <h2>Welcome to mmapCSV</h2>
+                            <p>A high-performance workspace engineered for loading and querying files with crores of rows instantly.</p>
+                            
+                            <div class="feature-grid">
+                                <div class="feature-card">
+                                    <div class="feat-icon-wrapper">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                                        </svg>
+                                    </div>
+                                    <h4>Instant Binary Seeking</h4>
+                                    <p>Fast binary scanners cache newline offsets on-disk, enabling instantaneous file loads.</p>
+                                </div>
+                                <div class="feature-card">
+                                    <div class="feat-icon-wrapper">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <rect x="2" y="2" width="20" height="8" rx="2.18" ry="2.18"/>
+                                            <rect x="2" y="14" width="20" height="8" rx="2.18" ry="2.18"/>
+                                        </svg>
+                                    </div>
+                                    <h4>Memory-Mapped Engines</h4>
+                                    <p>Leverages OS page caching via memory-mapping, maintaining ~30MB RAM regardless of dataset scale.</p>
+                                </div>
+                                <div class="feature-card">
+                                    <div class="feat-icon-wrapper">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                        </svg>
+                                    </div>
+                                    <h4>Parallel Global Search</h4>
+                                    <p>Streams search matches from all files concurrently to the browser, with real-time SSE updates.</p>
+                                </div>
+                            </div>
+                            
+                            <button id="welcome-browse-btn" class="btn btn-primary btn-lg mt-4">
+                                Open a Workspace Folder
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TABS CONTENTS -->
+                    <div id="tabs-content-container" class="tabs-content-container hidden">
+                        <!-- Dynamic file preview panels will be created here -->
+                    </div>
+
+                    <!-- GLOBAL SEARCH PANEL (SPECIAL SINGLETON VIEW) -->
+                    <div id="global-search-panel" class="global-search-panel hidden">
+                        <div class="search-panel-header">
+                            <div class="title-row">
+                                <h2>Global Folder Search</h2>
+                                <button id="close-search-panel-btn" class="btn-icon-only">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <p class="search-help">Search query is scanned line-by-line across all files using high-performance parallel workers.</p>
+                            
+                            <form id="global-search-form" class="search-form-layout">
+                                <div class="search-input-wrapper">
+                                    <svg class="search-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                    </svg>
+                                    <input type="text" id="global-search-query" placeholder="Type a term to search across all files..." required>
+                                </div>
+                                <button type="submit" id="start-search-btn" class="btn btn-primary">Search</button>
+                                <button type="button" id="cancel-search-btn" class="btn btn-danger hidden">Cancel</button>
+                            </form>
+                            
+                            <div id="search-progress-bar" class="search-progress-bar hidden">
+                                <div class="progress-track">
+                                    <div class="progress-fill indet"></div>
+                                </div>
+                                <span id="search-status-text" class="progress-text">Searching...</span>
+                            </div>
+                        </div>
+                        
+                        <div class="search-results-area">
+                            <div id="search-empty-state" class="search-empty-state">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                </svg>
+                                <p>Enter a query above to search files inside this folder.</p>
+                            </div>
+                            
+                            <div id="search-results-table-container" class="search-results-table-container hidden">
+                                <table class="search-results-table">
+                                    <thead>
+                                        <tr>
+                                            <th>File Name</th>
+                                            <th>Row #</th>
+                                            <th>Match Details</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="search-results-body">
+                                        <!-- Search matches stream here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- FOLDER EXPLORER MODAL -->
+        <div id="folder-explorer-modal" class="modal-overlay hidden">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3>Local Folder Browser</h3>
+                    <button id="close-modal-btn" class="btn-icon-only">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="modal-body">
+                    <div class="dir-navigator-bar">
+                        <button id="dir-up-btn" class="btn-icon-only" title="Go to parent directory">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+                            </svg>
+                        </button>
+                        <div id="current-dir-display" class="current-dir-display"></div>
+                    </div>
+                    
+                    <div class="dir-list-container">
+                        <ul id="dir-list" class="dir-list">
+                            <!-- Directory tree list items will be generated here -->
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button id="cancel-folder-selection" class="btn btn-secondary">Cancel</button>
+                    <button id="confirm-folder-selection" class="btn btn-primary">Select Current Folder</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FIND & REPLACE MODAL -->
+        <div id="find-replace-modal" class="modal-overlay hidden">
+            <div class="modal-card" style="height: 520px;">
+                <div class="modal-header">
+                    <h3>Find & Replace</h3>
+                    <button id="close-find-replace-btn" class="btn-icon-only">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="modal-body" style="gap: 12px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-weight: 500; font-size: 12px; color: var(--text-secondary);">Scope:</label>
+                        <select id="fr-scope" class="select-input" style="width: 100%; padding: 8px;">
+                            <option value="file">Active File Only</option>
+                            <option value="folder">All Files in Folder</option>
+                        </select>
+                    </div>
+                    
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-weight: 500; font-size: 12px; color: var(--text-secondary);">Find Text:</label>
+                        <input type="text" id="fr-find" placeholder="Text to find..." class="tab-search-input" style="width: 100%; padding: 8px; height: auto;">
+                    </div>
+                    
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <label style="font-weight: 500; font-size: 12px; color: var(--text-secondary);">Replace With:</label>
+                        <input type="text" id="fr-replace" placeholder="Replacement text..." class="tab-search-input" style="width: 100%; padding: 8px; height: auto;">
+                    </div>
+                    
+                    <div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; padding-left: 2px;">
+                        <input type="checkbox" id="fr-regex" style="cursor: pointer;">
+                        <label for="fr-regex" style="font-weight: 500; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none;">Use Regular Expressions (Regex)</label>
+                    </div>
+                    
+                    <div style="display: flex; flex-direction: column; gap: 4px; position: relative;">
+                        <label style="font-weight: 500; font-size: 12px; color: var(--text-secondary);">Header Columns:</label>
+                        <button type="button" id="fr-cols-btn" class="btn btn-secondary btn-sm" style="width: 100%; justify-content: space-between;">
+                            Columns (All)
+                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"/>
+                            </svg>
+                        </button>
+                        <div id="fr-cols-dropdown" class="cols-dropdown-content hidden" style="width: 100%; top: 100%;">
+                            <!-- Dynamic checklist -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button id="cancel-fr-btn" class="btn btn-secondary">Cancel</button>
+                    <button id="submit-fr-btn" class="btn btn-primary">Replace All</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- DIFF SUMMARY MODAL -->
+        <div id="diff-summary-modal" class="modal-overlay hidden">
+            <div class="modal-card" style="height: 600px; width: 680px;">
+                <div class="modal-header">
+                    <h3>Save Changes - Diff Summary</h3>
+                    <button id="close-diff-btn" class="btn-icon-only">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="modal-body" style="overflow-y: auto;">
+                    <p style="margin-bottom: 12px; font-size: 13px; color: var(--text-secondary);">
+                        Please review the changes below before saving to the CSV file. This operation will rewrite modified rows in the file.
+                    </p>
+                    <div id="diff-list-container" style="border: 1px solid var(--border-color); background: var(--bg-main); border-radius: var(--radius-md); overflow: hidden; max-height: 250px; overflow-y: auto;">
+                        <table class="search-results-table">
+                            <thead>
+                                <tr>
+                                    <th>Row</th>
+                                    <th>Column</th>
+                                    <th>Original Value</th>
+                                    <th>New Value</th>
+                                </tr>
+                            </thead>
+                            <tbody id="diff-summary-body">
+                                <!-- Diffs will render here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Save Location Options -->
+                    <div class="save-location-options" style="margin-top: 16px; border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; flex-direction: column; gap: 8px;">
+                        <label style="font-weight: 600; font-size: 13px; color: var(--text-primary);">Save Options:</label>
+                        <div style="display: flex; gap: 20px; font-size: 13px;">
+                            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-secondary);">
+                                <input type="radio" name="save-mode" value="overwrite" checked style="cursor: pointer;"> Overwrite Original File
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text-secondary);">
+                                <input type="radio" name="save-mode" value="saveas" style="cursor: pointer;"> Save As (New File)
+                            </label>
+                        </div>
+                        <div id="saveas-path-container" class="hidden" style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px;">
+                            <label style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Destination File Path:</label>
+                            <input type="text" id="saveas-filepath-input" class="select-input" style="width: 100%; font-size: 12.5px; padding: 6px 10px; font-family: var(--font-code);" placeholder="C:\path\to\new_file.csv">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button id="cancel-diff-btn" class="btn btn-secondary">Cancel</button>
+                    <button id="confirm-save-btn" class="btn btn-primary">Confirm & Save</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- EXPORT DATASET MODAL -->
+        <div id="export-modal" class="modal-overlay hidden">
+            <div class="modal-card" style="height: 340px; width: 420px;">
+                <div class="modal-header">
+                    <h3>Export Dataset</h3>
+                    <button id="close-export-btn" class="btn-icon-only">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="modal-body" style="gap: 16px;">
+                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                        <label style="font-weight: 500; font-size: 12px; color: var(--text-secondary);">Export Format:</label>
+                        <select id="export-format" class="select-input" style="width: 100%; padding: 8px;">
+                            <option value="csv">CSV (Comma Separated Values)</option>
+                            <option value="json">JSON Array</option>
+                            <option value="xlsx">Excel Spreadsheet (.xlsx)</option>
+                        </select>
+                    </div>
+                    
+                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                        <label style="font-weight: 500; font-size: 12px; color: var(--text-secondary);">Scope:</label>
+                        <select id="export-scope" class="select-input" style="width: 100%; padding: 8px;">
+                            <option value="full">Full File (All Rows)</option>
+                            <option value="filtered" id="export-scope-filtered-opt">Filtered Search Results Only</option>
+                        </select>
+                    </div>
+                    
+                    <p id="export-warning-text" style="font-size: 11px; color: var(--text-muted); margin: 0; line-height: 1.4;">
+                        Note: Hidden columns will be excluded, and custom column ordering will be respected.
+                    </p>
+                </div>
+                
+                <div class="modal-footer">
+                    <button id="cancel-export-btn" class="btn btn-secondary">Cancel</button>
+                    <button id="submit-export-btn" class="btn btn-primary">
+                        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px;">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        Download
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

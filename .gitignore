@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+
+# App-specific Index Cache
+.csv_cache/
+
+# Large Datasets and Temp files
+*.csv
+*.tmp
+*.edit.tmp
+*.replace.tmp
+vbs_debug.txt
+
+# Editor / IDE configuration
+.vscode/
+.idea/
+
+# Windows system files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
