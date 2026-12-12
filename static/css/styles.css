@@ -352,6 +352,45 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-muted);
 }
 
+.sidebar-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.excel-toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-main);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: var(--transition-fast);
+    white-space: nowrap;
+}
+.excel-toggle-pill:hover {
+    border-color: var(--border-highlight);
+    color: var(--text-primary);
+}
+.excel-toggle-pill:has(input:checked) {
+    border-color: var(--accent-green);
+    color: var(--accent-green);
+    background-color: rgba(16, 185, 129, 0.1);
+}
+.excel-toggle-pill input[type="checkbox"] {
+    width: 12px;
+    height: 12px;
+    margin: 0;
+    accent-color: var(--accent-green);
+    cursor: pointer;
+}
+
 .files-list-container {
     flex-grow: 1;
     overflow-y: auto;
@@ -730,7 +769,9 @@ h1, h2, h3, h4, h5, h6 {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 24px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 8px 16px;
     background-color: var(--bg-panel);
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
@@ -739,7 +780,9 @@ h1, h2, h3, h4, h5, h6 {
 .left-controls {
     display: flex;
     align-items: center;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    min-width: 0;
 }
 
 .meta-stats {
@@ -778,7 +821,9 @@ h1, h2, h3, h4, h5, h6 {
 .pagination-controls {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
 }
 
 .pagination-controls .btn-icon-only {
@@ -795,6 +840,7 @@ h1, h2, h3, h4, h5, h6 {
     display: flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
 }
 
 .page-input {
@@ -816,6 +862,7 @@ h1, h2, h3, h4, h5, h6 {
 /* SPREADSHEET VIEWER GRID */
 .table-viewport {
     flex-grow: 1;
+    min-height: 0;
     overflow: auto;
     position: relative;
     background-color: var(--bg-main);
@@ -833,6 +880,7 @@ h1, h2, h3, h4, h5, h6 {
 .spreadsheet-table th {
     position: sticky;
     top: 0;
+    z-index: 3;
     background-color: var(--bg-header);
     border-bottom: 2px solid var(--border-color);
     border-right: 1px solid var(--border-color);
@@ -1252,6 +1300,33 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* SIDEBAR COLLAPSE & SEARCH FILTER STYLING */
+.sidebar-footer-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-family: var(--font-heading);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 2px 0;
+    transition: var(--transition-fast);
+}
+.sidebar-footer-toggle:hover {
+    color: var(--text-primary);
+}
+.sidebar-footer-body {
+    margin-top: 8px;
+}
+.sidebar-footer-body.hidden {
+    display: none;
+}
+
 .sidebar-search-container {
     padding: 8px 16px;
     border-bottom: 1px solid var(--border-color);
@@ -1271,7 +1346,7 @@ h1, h2, h3, h4, h5, h6 {
     height: 14px;
     color: var(--text-muted);
 }
-.sidebar-search-container input {
+.sidebar-search-container input[type="text"] {
     width: 100%;
     background: transparent;
     border: none;
@@ -1279,6 +1354,13 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-primary);
     font-size: 12.5px;
     outline: none;
+}
+.sidebar-search-container input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    accent-color: var(--accent-blue);
+    margin: 0;
 }
 
 aside.sidebar {
@@ -1428,6 +1510,22 @@ aside.sidebar.collapsed {
     border: 1px solid var(--accent-blue) !important;
     box-shadow: inset 0 0 4px rgba(59, 130, 246, 0.5);
 }
+.spreadsheet-table th .col-name[contenteditable="true"] {
+    display: inline-block;
+    min-width: 40px;
+    padding: 1px 4px;
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--accent-blue);
+    outline: none;
+    cursor: text;
+}
+.spreadsheet-table th .col-name[contenteditable="true"]:focus {
+    background-color: rgba(59, 130, 246, 0.15);
+    border-style: solid;
+}
+.spreadsheet-table th.col-renamed .col-name {
+    color: var(--accent-green);
+}
 .spreadsheet-table td.cell-modified {
     background-color: rgba(16, 185, 129, 0.1) !important;
     border: 1px solid var(--accent-green) !important;
@@ -1494,6 +1592,27 @@ aside.sidebar.collapsed {
     opacity: 0.4;
     background-color: var(--bg-hover) !important;
 }
+.spreadsheet-table tr.row-dragging {
+    opacity: 0.4;
+    background-color: var(--bg-hover) !important;
+}
+.spreadsheet-table tr.row-drag-over-top td {
+    border-top: 2px solid var(--accent-blue) !important;
+}
+.spreadsheet-table tr.row-drag-over-bottom td {
+    border-bottom: 2px solid var(--accent-blue) !important;
+}
+.row-drag-handle {
+    display: none;
+    cursor: grab;
+    color: var(--text-muted);
+    font-size: 12px;
+    margin-right: 4px;
+    user-select: none;
+}
+.spreadsheet-table.edit-active .row-drag-handle {
+    display: inline-block;
+}
 
 .columns-visibility-container {
     position: relative;
@@ -1544,10 +1663,46 @@ aside.sidebar.collapsed {
     color: #f43f5e;
 }
 
+.col-dup-btn, .row-dup-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(59, 130, 246, 0.12);
+    color: var(--text-secondary);
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: var(--transition-fast);
+}
+.col-dup-btn {
+    width: 16px;
+    height: 16px;
+    font-size: 11px;
+    line-height: 1;
+}
+.row-dup-btn {
+    width: 20px;
+    height: 20px;
+    padding: 3px;
+}
+.col-dup-btn:hover, .row-dup-btn:hover {
+    background: rgba(59, 130, 246, 0.25);
+    color: var(--accent-blue);
+}
+
 /* Edit mode overrides */
 .spreadsheet-table.edit-active .col-delete-btn,
-.spreadsheet-table.edit-active .row-delete-btn {
+.spreadsheet-table.edit-active .row-delete-btn,
+.spreadsheet-table.edit-active .col-dup-btn,
+.spreadsheet-table.edit-active .row-dup-btn {
     display: inline-flex;
+}
+
+.row-added {
+    background-color: rgba(16, 185, 129, 0.08) !important;
+}
+.col-added {
+    background-color: rgba(16, 185, 129, 0.08) !important;
 }
 .spreadsheet-table.edit-active .row-index-cell {
     display: flex;

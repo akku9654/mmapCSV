@@ -59,17 +59,18 @@ Built with **Python Flask** on the backend and **Vanilla JS & CSS** on the front
 *   **Automatic Delimiter Detection:** Dynamically detects delimiters (commas, pipes, semicolons, tabs) based on frequency variance, with manual UI overrides.
 
 ### 2. Premium User Interface & Customizations
-*   **Draggable Table Headers:** Reorder columns visually via native Drag-and-Drop, with sticky vertical and horizontal headers.
+*   **Draggable Columns & Rows:** Reorder columns and rows via native Drag-and-Drop (saveable to disk), with sticky vertical and horizontal headers.
 *   **Column Visibility Toggle:** Show or hide columns dynamically through a checkable dropdown.
 *   **Wide Dataset Auto-Scaling:** Automatically adjusts page limits (down to 15 rows) for wide CSVs (e.g., 700+ columns) to avoid browser rendering lag.
 *   **Column Search Filters:** Quick search filters inside dropdowns for effortlessly managing hundreds of columns.
-*   **Light & Dark Themes:** One-click theme toggle in the top bar with `localStorage` persistence.
+*   **Light & Dark Themes + Full Screen:** One-click Light/Dark theme toggle (`localStorage` persisted), Full Screen view, and a collapsible Engine & Cache sidebar footer.
 *   **Keyboard Shortcuts:** `Ctrl+F` / `Cmd+F` to focus the active tab or global search bar, and `Esc` to close open modals.
 
-### 3. Inline Editing & Global Find-and-Replace
-*   **In-Place Cell Editing:** Edit cells directly inside the browser grid with visual dashed-border highlights for changes.
-*   **Diff Preview Modal:** View precise side-by-side colorized diffs of original vs modified rows before committing writes.
+### 3. Inline Editing, Excel Interoperability & Flexible Exports
+*   **Full Grid Editing:** Edit cells and rename column headers inline; **Add, Duplicate, Delete, and Reorder** rows and columns (with inline placement) and review changes in a side-by-side **Diff Preview Modal** before **Save (Overwrite)** or **Save As**.
 *   **Scoped Search & Replace:** Search via plain text or **Regular Expressions (Regex)**, and run bulk Find-and-Replace scoped to specific columns, files, or folder-wide.
+*   **Optional Excel Import (`+ Excel`):** Toggle `+ Excel` in the sidebar to open `.xlsx`/`.xls` workbooks (1 tab per sheet via cached CSV conversion).
+*   **Streaming Multi-Sheet & Multi-Tab Exports:** Export **Full File**, **Visible Rows (Current Page)**, or **Filtered Search Results** (with optional **unsaved edits & deletions**) to CSV, JSON, or **streaming OpenXML `.xlsx`** (auto-splitting at `1,048,000` rows/sheet), or combine **multiple open tabs into a single multi-sheet `.xlsx` workbook**.
 
 ### 4. Seamless Silent Desktop Integration
 *   **Silent Launcher (`run_csv_viewer.vbs`)**: Launches the Flask backend silently in the background and opens the default browser without opening any console windows.

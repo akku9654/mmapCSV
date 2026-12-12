@@ -37,11 +37,15 @@ document.addEventListener('DOMContentLoaded', () => {
         dirList: document.getElementById('dir-list'),
         dirUpBtn: document.getElementById('dir-up-btn'),
         toggleSidebarBtn: document.getElementById('toggle-sidebar-btn'),
+        fullscreenToggleBtn: document.getElementById('fullscreen-toggle-btn'),
+        fullscreenIconEnter: document.getElementById('fullscreen-icon-enter'),
+        fullscreenIconExit: document.getElementById('fullscreen-icon-exit'),
         themeToggleBtn: document.getElementById('theme-toggle-btn'),
         themeIconSun: document.getElementById('theme-icon-sun'),
         themeIconMoon: document.getElementById('theme-icon-moon'),
         sidebarPanel: document.getElementById('sidebar-panel'),
         fileSearchInput: document.getElementById('file-search-input'),
+        includeExcelChk: document.getElementById('include-excel-chk'),
         
         // Find & Replace Modal
         findReplaceModalBtn: document.getElementById('find-replace-modal-btn'),
@@ -78,6 +82,9 @@ document.addEventListener('DOMContentLoaded', () => {
         cacheSizeDisplay: document.getElementById('cache-size-display'),
         clearCacheBtn: document.getElementById('clear-cache-btn'),
         shutdownServerBtn: document.getElementById('shutdown-server-btn'),
+        toggleFooterBtn: document.getElementById('toggle-footer-btn'),
+        sidebarFooterBody: document.getElementById('sidebar-footer-body'),
+        footerToggleChevron: document.getElementById('footer-toggle-chevron'),
         
         // Export Modal
         exportModal: document.getElementById('export-modal'),
@@ -85,8 +92,14 @@ document.addEventListener('DOMContentLoaded', () => {
         cancelExportBtn: document.getElementById('cancel-export-btn'),
         submitExportBtn: document.getElementById('submit-export-btn'),
         exportFormat: document.getElementById('export-format'),
+        exportScopeGroup: document.getElementById('export-scope-group'),
         exportScope: document.getElementById('export-scope'),
-        exportScopeFilteredOpt: document.getElementById('export-scope-filtered-opt')
+        exportScopeFilteredOpt: document.getElementById('export-scope-filtered-opt'),
+        exportUnsavedContainer: document.getElementById('export-unsaved-container'),
+        exportIncludeUnsaved: document.getElementById('export-include-unsaved'),
+        exportMultitabContainer: document.getElementById('export-multitab-container'),
+        exportMultitabChk: document.getElementById('export-multitab-chk'),
+        exportMultitabList: document.getElementById('export-multitab-list')
     };
 
     const PAGE_LIMIT = 100;
@@ -110,6 +123,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // INITIALIZATION
     function init() {
         initTheme();
+        if (el.includeExcelChk) {
+            el.includeExcelChk.checked = localStorage.getItem('mmapcsv_include_excel') === 'true';
+        }
+        if (el.sidebarFooterBody) {
+            const isCollapsed = localStorage.getItem('mmapcsv_footer_collapsed') === 'true';
+            el.sidebarFooterBody.classList.toggle('hidden', isCollapsed);
+            if (el.footerToggleChevron) {
+                el.footerToggleChevron.style.transform = isCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+            }
+        }
         registerEvents();
         loadWorkspaceFromLocalStorage();
         fetchCacheInfo();
@@ -211,10 +234,52 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // Full Screen toggle (auto-collapses sidebar for maximum table space)
+        if (el.fullscreenToggleBtn) {
+            let wasSidebarCollapsed = false;
+
+            const syncFullscreenUI = () => {
+                const isFs = !!document.fullscreenElement;
+                if (el.fullscreenIconEnter && el.fullscreenIconExit) {
+                    el.fullscreenIconEnter.classList.toggle('hidden', isFs);
+                    el.fullscreenIconExit.classList.toggle('hidden', !isFs);
+                }
+                el.fullscreenToggleBtn.title = isFs ? 'Exit Full Screen' : 'Toggle Full Screen';
+                if (!isFs && el.sidebarPanel && !wasSidebarCollapsed) {
+                    el.sidebarPanel.classList.remove('collapsed');
+                }
+            };
+
+            el.fullscreenToggleBtn.addEventListener('click', async () => {
+                try {
+                    if (!document.fullscreenElement) {
+                        wasSidebarCollapsed = el.sidebarPanel ? el.sidebarPanel.classList.contains('collapsed') : false;
+                        if (el.sidebarPanel) el.sidebarPanel.classList.add('collapsed');
+                        await document.documentElement.requestFullscreen();
+                    } else {
+                        await document.exitFullscreen();
+                    }
+                } catch (err) {
+                    console.error('Fullscreen toggle failed:', err);
+                }
+            });
+
+            document.addEventListener('fullscreenchange', syncFullscreenUI);
+        }
+
         // Sidebar file filtering
         if (el.fileSearchInput) {
             el.fileSearchInput.addEventListener('input', () => {
                 renderFilesList();
+            });
+        }
+
+        if (el.includeExcelChk) {
+            el.includeExcelChk.addEventListener('change', () => {
+                localStorage.setItem('mmapcsv_include_excel', el.includeExcelChk.checked ? 'true' : 'false');
+                if (state.currentFolderPath) {
+                    selectFolder(state.currentFolderPath);
+                }
             });
         }
 
@@ -308,6 +373,17 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
+        // Sidebar footer collapse toggle
+        if (el.toggleFooterBtn && el.sidebarFooterBody) {
+            el.toggleFooterBtn.addEventListener('click', () => {
+                const isCollapsed = el.sidebarFooterBody.classList.toggle('hidden');
+                if (el.footerToggleChevron) {
+                    el.footerToggleChevron.style.transform = isCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+                }
+                localStorage.setItem('mmapcsv_footer_collapsed', isCollapsed ? 'true' : 'false');
+            });
+        }
+
         // Shutdown Server Button
         if (el.shutdownServerBtn) {
             el.shutdownServerBtn.addEventListener('click', async () => {
@@ -342,6 +418,12 @@ document.addEventListener('DOMContentLoaded', () => {
             el.closeExportBtn.addEventListener('click', closeExportModal);
             el.cancelExportBtn.addEventListener('click', closeExportModal);
             el.submitExportBtn.addEventListener('click', executeExport);
+            if (el.exportFormat) {
+                el.exportFormat.addEventListener('change', syncExportModalMultiTabUI);
+            }
+            if (el.exportMultitabChk) {
+                el.exportMultitabChk.addEventListener('change', syncExportModalMultiTabUI);
+            }
         }
 
         // Global Keyboard Shortcuts (Esc to close modals, Ctrl+F to focus search)
@@ -492,7 +574,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function selectFolder(path) {
         try {
-            const res = await fetch(`/api/select-folder?path=${encodeURIComponent(path)}`);
+            const includeExcel = el.includeExcelChk ? el.includeExcelChk.checked : false;
+            const res = await fetch(`/api/select-folder?path=${encodeURIComponent(path)}&include_excel=${includeExcel}`);
             if (!res.ok) throw new Error('Failed to query folder contents.');
             
             const data = await res.json();
@@ -543,7 +626,10 @@ document.addEventListener('DOMContentLoaded', () => {
             let badgeHtml = '';
             let rowsHtml = '';
             
-            if (file.indexing_status === 'completed') {
+            if (file.is_excel) {
+                badgeHtml = `<span class="indexing-badge badge-ready">Excel</span>`;
+                rowsHtml = `<span>Click to open sheets</span>`;
+            } else if (file.indexing_status === 'completed') {
                 badgeHtml = `<span class="indexing-badge badge-ready">Search Ready</span>`;
                 rowsHtml = `<span>Rows: <b>${file.rows_count.toLocaleString()}</b></span>`;
             } else if (file.indexing_status === 'indexing') {
@@ -571,7 +657,13 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
 
             // Open tab on click
-            li.addEventListener('click', () => openFileTab(file.filepath, file.filename));
+            li.addEventListener('click', () => {
+                if (file.is_excel) {
+                    openExcelFile(file.filepath, file.filename);
+                } else {
+                    openFileTab(file.filepath, file.filename);
+                }
+            });
             el.csvFilesList.appendChild(li);
         });
     }
@@ -688,6 +780,28 @@ document.addEventListener('DOMContentLoaded', () => {
     // TABS SYSTEM & CSV PAGE RENDERER
     // ==========================================
 
+    async function openExcelFile(filepath, filename) {
+        try {
+            const res = await fetch('/api/open-excel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filepath })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to open Excel file');
+            if (!data.sheets || data.sheets.length === 0) {
+                alert(`No sheets found in ${filename}.`);
+                return;
+            }
+            data.sheets.forEach(sheet => {
+                openFileTab(sheet.csv_path, sheet.display_name);
+            });
+            fetchCacheInfo();
+        } catch (err) {
+            alert(`Error opening Excel file: ${err.message}`);
+        }
+    }
+
     function openFileTab(filepath, filename) {
         // Clear global search panel active view
         el.globalSearchPanel.classList.add('hidden');
@@ -789,8 +903,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!tab) return;
         
         const hasUnsavedChanges = Object.keys(tab.modifiedRows || {}).length > 0 ||
+            Object.keys(tab.renamedCols || {}).length > 0 ||
+            !!tab.colOrderChanged ||
+            !!tab.rowOrderChanged ||
             (tab.deletedRows && tab.deletedRows.length > 0) ||
-            (tab.deletedCols && tab.deletedCols.length > 0);
+            (tab.deletedCols && tab.deletedCols.length > 0) ||
+            (tab.addedRows && tab.addedRows.length > 0) ||
+            (tab.addedCols && tab.addedCols.length > 0);
         if (hasUnsavedChanges) {
             if (!confirm('You have unsaved changes in this tab. Closing the tab will discard them. Proceed?')) {
                 return;
@@ -840,7 +959,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </select>
                     </div>
                     
-                    <button type="button" class="btn btn-secondary btn-sm edit-mode-toggle-btn" style="margin-left: 12px;">
+                    <button type="button" class="btn btn-secondary btn-sm edit-mode-toggle-btn">
                         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;margin-right:4px;">
                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
                             <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
@@ -848,11 +967,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         Allow Editing
                     </button>
                     
-                    <button type="button" class="btn btn-secondary btn-sm export-btn" style="margin-left: 8px;">
+                    <button type="button" class="btn btn-secondary btn-sm export-btn">
                         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;margin-right:4px;">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                            <polyline points="7 10 12 15 17 10"/>
-                            <line x1="12" y1="15" x2="12" y2="3"/>
+                            <polyline points="17 8 12 3 7 8"/>
+                            <line x1="12" y1="3" x2="12" y2="15"/>
                         </svg>
                         Export
                     </button>
@@ -883,7 +1002,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </svg>
                     </button>
                     
-                    <div class="limit-selector" style="margin-left: 12px; display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary);">
+                    <div class="limit-selector" style="margin-left: 4px; display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary);">
                         <span>Show:</span>
                         <select class="select-input pag-limit-select" style="padding: 2px 4px; height: 26px; font-size: 11px; border-radius: var(--radius-sm);">
                             <option value="15">15</option>
@@ -965,6 +1084,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <!-- Floating Edits Save Bar -->
             <div class="edits-floating-bar hidden">
                 <span class="bar-text">You have unsaved changes (<b>0</b> rows modified)</span>
+                <button type="button" class="btn btn-secondary btn-sm add-row-btn" title="Add a blank row">+ Row</button>
+                <button type="button" class="btn btn-secondary btn-sm add-col-btn" title="Add a new column">+ Col</button>
                 <button type="button" class="btn btn-sm save-overwrite-btn" style="background: linear-gradient(135deg, var(--accent-green) 0%, #047857 100%); color: white; box-shadow: 0 0 12px var(--accent-green-glow); border: 1px solid transparent; font-family: var(--font-heading); cursor: pointer; border-radius: var(--radius-md); padding: 4px 10px; font-size: 12px; margin-right: 4px;">Save (Overwrite)</button>
                 <button type="button" class="btn btn-primary btn-sm save-edits-btn">Save As / Review</button>
                 <button type="button" class="btn btn-secondary btn-sm cancel-edits-btn">Cancel</button>
@@ -992,6 +1113,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Editable controls
         const editModeToggleBtn = panel.querySelector('.edit-mode-toggle-btn');
         const floatingBar = panel.querySelector('.edits-floating-bar');
+        const addRowBtn = panel.querySelector('.add-row-btn');
+        const addColBtn = panel.querySelector('.add-col-btn');
         const saveOverwriteBtn = panel.querySelector('.save-overwrite-btn');
         const saveEditsBtn = panel.querySelector('.save-edits-btn');
         const cancelEditsBtn = panel.querySelector('.cancel-edits-btn');
@@ -1008,24 +1131,137 @@ document.addEventListener('DOMContentLoaded', () => {
         tab.modifiedRows = {};
         tab.deletedRows = [];
         tab.deletedCols = [];
+        tab.addedRows = [];
+        tab.addedCols = [];
+        tab.renamedCols = {};
+        tab.colOrderChanged = false;
+        tab.rowOrderChanged = false;
 
-        // Table row/column deletion listeners
+        function getUniqueColName(baseName) {
+            let candidate = baseName;
+            let n = 2;
+            while (tab.headers.includes(candidate)) {
+                candidate = `${baseName}_${n}`;
+                n++;
+            }
+            return candidate;
+        }
+
+        function appendNewColumn(colName, sourceColIdx = null) {
+            if (!tab.addedCols) tab.addedCols = [];
+            tab.addedCols.push({ name: colName, source_col_idx: sourceColIdx });
+            tab.headers.push(colName);
+            const newIdx = tab.headers.length - 1;
+            if (!tab.columnOrder) tab.columnOrder = Array.from({ length: newIdx }, (_, i) => i);
+            if (sourceColIdx !== null) {
+                const srcPos = tab.columnOrder.indexOf(sourceColIdx);
+                if (srcPos > -1) {
+                    tab.columnOrder.splice(srcPos + 1, 0, newIdx);
+                } else {
+                    tab.columnOrder.push(newIdx);
+                }
+            } else {
+                tab.columnOrder.push(newIdx);
+            }
+
+            (tab.data || []).forEach(r => {
+                const val = (sourceColIdx !== null && r[sourceColIdx] !== undefined) ? r[sourceColIdx] : '';
+                r.push(val);
+            });
+            Object.values(tab.modifiedRows || {}).forEach(r => {
+                const val = (sourceColIdx !== null && r[sourceColIdx] !== undefined) ? r[sourceColIdx] : '';
+                r.push(val);
+            });
+            (tab.addedRows || []).forEach(entry => {
+                const r = entry.cells || entry;
+                const val = (sourceColIdx !== null && r[sourceColIdx] !== undefined) ? r[sourceColIdx] : '';
+                r.push(val);
+            });
+            renderTableGrid(panel, tab, tab.currentPage, tab.limit);
+            updateFloatingBar(tab, panel);
+        }
+
+        if (addRowBtn) {
+            addRowBtn.addEventListener('click', () => {
+                if (!tab.addedRows) tab.addedRows = [];
+                const lastPageRowIdx = tab.data && tab.data.length > 0
+                    ? (tab.currentPage - 1) * tab.limit + tab.data.length - 1
+                    : null;
+                tab.addedRows.push({ cells: new Array(tab.headers.length).fill(''), after_row_idx: lastPageRowIdx });
+                renderTableGrid(panel, tab, tab.currentPage, tab.limit);
+                updateFloatingBar(tab, panel);
+            });
+        }
+
+        if (addColBtn) {
+            addColBtn.addEventListener('click', () => {
+                const rawName = prompt('Enter new column name:');
+                if (!rawName || !rawName.trim()) return;
+                const cleanName = getUniqueColName(rawName.trim());
+                appendNewColumn(cleanName, null);
+            });
+        }
+
+        // Table row/column deletion & duplication listeners
         const tableElement = panel.querySelector('.spreadsheet-table');
         if (tableElement) {
             tableElement.addEventListener('click', (e) => {
                 if (!editModeActive) return;
+
+                // Duplicate row button
+                const rowDupBtn = e.target.closest('.row-dup-btn');
+                if (rowDupBtn) {
+                    e.stopPropagation();
+                    if (!tab.addedRows) tab.addedRows = [];
+                    if (rowDupBtn.dataset.addedRowIdx !== undefined) {
+                        const aIdx = parseInt(rowDupBtn.dataset.addedRowIdx);
+                        const srcEntry = tab.addedRows[aIdx];
+                        if (srcEntry) {
+                            tab.addedRows.splice(aIdx + 1, 0, {
+                                cells: [...(srcEntry.cells || srcEntry)],
+                                after_row_idx: srcEntry.after_row_idx !== undefined ? srcEntry.after_row_idx : null
+                            });
+                        }
+                    } else {
+                        const rowIdx = parseInt(rowDupBtn.dataset.rowIdx);
+                        const pageOffset = rowIdx % tab.limit;
+                        const baseRow = tab.modifiedRows[rowIdx] || tab.data[pageOffset] || [];
+                        const copy = [...baseRow];
+                        while (copy.length < tab.headers.length) copy.push('');
+                        tab.addedRows.push({ cells: copy, after_row_idx: rowIdx });
+                    }
+                    renderTableGrid(panel, tab, tab.currentPage, tab.limit);
+                    updateFloatingBar(tab, panel);
+                    return;
+                }
+
+                // Duplicate column button
+                const colDupBtn = e.target.closest('.col-dup-btn');
+                if (colDupBtn) {
+                    e.stopPropagation();
+                    const srcIdx = parseInt(colDupBtn.dataset.colIdx);
+                    const srcName = tab.headers[srcIdx] || `Col_${srcIdx + 1}`;
+                    const copyName = getUniqueColName(`${srcName}_copy`);
+                    appendNewColumn(copyName, srcIdx);
+                    return;
+                }
                 
                 // Row delete button
                 const rowDelBtn = e.target.closest('.row-delete-btn');
                 if (rowDelBtn) {
                     e.stopPropagation();
-                    const rowIdx = parseInt(rowDelBtn.dataset.rowIdx);
-                    if (!tab.deletedRows) tab.deletedRows = [];
-                    const idx = tab.deletedRows.indexOf(rowIdx);
-                    if (idx > -1) {
-                        tab.deletedRows.splice(idx, 1);
+                    if (rowDelBtn.dataset.addedRowIdx !== undefined) {
+                        const aIdx = parseInt(rowDelBtn.dataset.addedRowIdx);
+                        tab.addedRows.splice(aIdx, 1);
                     } else {
-                        tab.deletedRows.push(rowIdx);
+                        const rowIdx = parseInt(rowDelBtn.dataset.rowIdx);
+                        if (!tab.deletedRows) tab.deletedRows = [];
+                        const idx = tab.deletedRows.indexOf(rowIdx);
+                        if (idx > -1) {
+                            tab.deletedRows.splice(idx, 1);
+                        } else {
+                            tab.deletedRows.push(rowIdx);
+                        }
                     }
                     renderTableGrid(panel, tab, tab.currentPage, tab.limit);
                     updateFloatingBar(tab, panel);
@@ -1066,7 +1302,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 enableTableEditing(panel, tab);
                 updateFloatingBar(tab, panel);
             } else {
-                const totalChanges = Object.keys(tab.modifiedRows).length + (tab.deletedRows ? tab.deletedRows.length : 0) + (tab.deletedCols ? tab.deletedCols.length : 0);
+                const totalChanges = Object.keys(tab.modifiedRows).length + Object.keys(tab.renamedCols || {}).length + (tab.colOrderChanged ? 1 : 0) + (tab.rowOrderChanged ? 1 : 0) + (tab.deletedRows ? tab.deletedRows.length : 0) + (tab.deletedCols ? tab.deletedCols.length : 0) + (tab.addedRows ? tab.addedRows.length : 0) + (tab.addedCols ? tab.addedCols.length : 0);
                 if (totalChanges > 0) {
                     if (!confirm('Discard all unsaved edits?')) {
                         editModeActive = true;
@@ -1083,6 +1319,55 @@ document.addEventListener('DOMContentLoaded', () => {
             const table = panel.querySelector('.spreadsheet-table');
             if (table) table.classList.add('edit-active');
 
+            // Make column headers editable
+            const thead = panel.querySelector('.spreadsheet-table thead');
+            thead.querySelectorAll('.col-name').forEach(span => {
+                const colIdx = parseInt(span.dataset.colIdx);
+                if (isNaN(colIdx)) return;
+                span.setAttribute('contenteditable', 'true');
+                const newSpan = span.cloneNode(true);
+                span.parentNode.replaceChild(newSpan, span);
+
+                // Prevent parent <th draggable="true"> from hijacking text selection/cursor clicks
+                const parentTh = newSpan.closest('th');
+                newSpan.addEventListener('focus', () => {
+                    if (parentTh) parentTh.setAttribute('draggable', 'false');
+                });
+                newSpan.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        newSpan.blur();
+                    }
+                });
+                newSpan.addEventListener('blur', () => {
+                    if (parentTh) parentTh.setAttribute('draggable', 'true');
+                    const newName = newSpan.textContent.trim();
+                    const prevName = tab.headers[colIdx];
+                    if (!newName) {
+                        newSpan.textContent = prevName;
+                        return;
+                    }
+                    if (newName === prevName) return;
+
+                    const origLen = tab.origHeaders ? tab.origHeaders.length : tab.headers.length;
+                    tab.headers[colIdx] = newName;
+                    if (colIdx < origLen) {
+                        if (!tab.renamedCols) tab.renamedCols = {};
+                        const origName = tab.origHeaders ? tab.origHeaders[colIdx] : prevName;
+                        if (newName === origName) {
+                            delete tab.renamedCols[colIdx];
+                            if (parentTh) parentTh.classList.remove('col-renamed');
+                        } else {
+                            tab.renamedCols[colIdx] = newName;
+                            if (parentTh) parentTh.classList.add('col-renamed');
+                        }
+                    } else if (tab.addedCols && tab.addedCols[colIdx - origLen]) {
+                        tab.addedCols[colIdx - origLen].name = newName;
+                    }
+                    updateFloatingBar(tab, panel);
+                });
+            });
+
             const tbody = panel.querySelector('.spreadsheet-table tbody');
             const trs = tbody.querySelectorAll('tr');
             
@@ -1090,7 +1375,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (tr.children.length <= 1) return;
                 
                 const cells = tr.querySelectorAll('td');
-                const rowIdx = parseInt(tr.dataset.rowIdx);
+                const isAddedRow = tr.dataset.addedRowIdx !== undefined;
+                const rowIdx = isAddedRow ? parseInt(tr.dataset.addedRowIdx) : parseInt(tr.dataset.rowIdx);
                 
                 const visibleColIndices = tab.columnOrder.filter(idx => !tab.hiddenColumns.has(tab.headers[idx]));
                 
@@ -1106,7 +1392,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     cell.parentNode.replaceChild(newCell, cell);
                     
                     newCell.addEventListener('blur', () => {
-                        handleCellChange(newCell, rowIdx, cellColIdx, tab, panel);
+                        if (isAddedRow) {
+                            if (tab.addedRows && tab.addedRows[rowIdx]) {
+                                const targetCells = tab.addedRows[rowIdx].cells || tab.addedRows[rowIdx];
+                                targetCells[cellColIdx] = newCell.textContent;
+                                newCell.classList.add('cell-modified');
+                            }
+                        } else {
+                            handleCellChange(newCell, rowIdx, cellColIdx, tab, panel);
+                        }
                     });
                 }
             });
@@ -1127,6 +1421,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 Allow Editing
             `;
             
+            const thead = panel.querySelector('.spreadsheet-table thead');
+            if (thead) {
+                thead.querySelectorAll('.col-name[contenteditable="true"]').forEach(span => {
+                    span.removeAttribute('contenteditable');
+                });
+            }
+
             const tbody = panel.querySelector('.spreadsheet-table tbody');
             const cells = tbody.querySelectorAll('td[contenteditable="true"]');
             cells.forEach(cell => {
@@ -1136,6 +1437,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         panel.enableTableEditing = enableTableEditing;
         panel.disableTableEditing = disableTableEditing;
+        panel.updateFloatingBar = updateFloatingBar;
 
         function handleCellChange(cell, rowIdx, cellColIdx, tab, panel) {
             const newValue = cell.textContent;
@@ -1177,23 +1479,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
         function updateFloatingBar(tab, panel) {
             const editCount = Object.keys(tab.modifiedRows).length;
+            const renameColCount = Object.keys(tab.renamedCols || {}).length;
             const delRowCount = tab.deletedRows ? tab.deletedRows.length : 0;
             const delColCount = tab.deletedCols ? tab.deletedCols.length : 0;
-            const totalChanges = editCount + delRowCount + delColCount;
+            const addRowCount = tab.addedRows ? tab.addedRows.length : 0;
+            const addColCount = tab.addedCols ? tab.addedCols.length : 0;
+            const totalChanges = editCount + renameColCount + delRowCount + delColCount + addRowCount + addColCount + (tab.colOrderChanged ? 1 : 0) + (tab.rowOrderChanged ? 1 : 0);
             
             if (editModeActive) {
                 floatingBar.classList.remove('hidden');
                 if (totalChanges > 0) {
-                    let changeStr = '';
-                    if (editCount > 0) changeStr += `<b>${editCount}</b> rows modified`;
-                    if (delRowCount > 0) {
-                        if (changeStr) changeStr += ', ';
-                        changeStr += `<b>${delRowCount}</b> rows deleted`;
-                    }
-                    if (delColCount > 0) {
-                        if (changeStr) changeStr += ', ';
-                        changeStr += `<b>${delColCount}</b> columns deleted`;
-                    }
+                    const parts = [];
+                    if (editCount > 0) parts.push(`<b>${editCount}</b> rows modified`);
+                    if (renameColCount > 0) parts.push(`<b>${renameColCount}</b> headers renamed`);
+                    if (tab.colOrderChanged) parts.push(`<b>cols</b> reordered`);
+                    if (tab.rowOrderChanged) parts.push(`<b>rows</b> reordered`);
+                    if (addRowCount > 0) parts.push(`<b>${addRowCount}</b> rows added`);
+                    if (delRowCount > 0) parts.push(`<b>${delRowCount}</b> rows deleted`);
+                    if (addColCount > 0) parts.push(`<b>${addColCount}</b> cols added`);
+                    if (delColCount > 0) parts.push(`<b>${delColCount}</b> cols deleted`);
+                    const changeStr = parts.join(', ');
                     floatingBar.querySelector('.bar-text').innerHTML = `You have unsaved changes (${changeStr})`;
                     saveOverwriteBtn.disabled = false;
                     saveOverwriteBtn.style.opacity = '1';
@@ -1219,6 +1524,11 @@ document.addEventListener('DOMContentLoaded', () => {
             tab.modifiedRows = {};
             tab.deletedRows = [];
             tab.deletedCols = [];
+            tab.addedRows = [];
+            tab.addedCols = [];
+            tab.renamedCols = {};
+            tab.colOrderChanged = false;
+            tab.rowOrderChanged = false;
             updateFloatingBar(tab, panel);
             loadTabData(tab.filepath);
         }
@@ -1233,10 +1543,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (saveOverwriteBtn) {
             saveOverwriteBtn.addEventListener('click', async () => {
+                if (document.activeElement && document.activeElement.isContentEditable) {
+                    document.activeElement.blur();
+                }
                 const editCount = Object.keys(tab.modifiedRows).length;
+                const renameColCount = Object.keys(tab.renamedCols || {}).length;
                 const delRowCount = tab.deletedRows ? tab.deletedRows.length : 0;
                 const delColCount = tab.deletedCols ? tab.deletedCols.length : 0;
-                const totalChanges = editCount + delRowCount + delColCount;
+                const addRowCount = tab.addedRows ? tab.addedRows.length : 0;
+                const addColCount = tab.addedCols ? tab.addedCols.length : 0;
+                const totalChanges = editCount + renameColCount + delRowCount + delColCount + addRowCount + addColCount + (tab.colOrderChanged ? 1 : 0) + (tab.rowOrderChanged ? 1 : 0);
                 
                 if (totalChanges === 0) return;
                 
@@ -1264,11 +1580,19 @@ document.addEventListener('DOMContentLoaded', () => {
                             dest_filepath: tab.filepath,
                             edits: editsList,
                             deleted_rows: tab.deletedRows || [],
-                            deleted_cols: tab.deletedCols || []
+                            deleted_cols: tab.deletedCols || [],
+                            added_rows: tab.addedRows || [],
+                            added_cols: tab.addedCols || [],
+                            renamed_cols: tab.renamedCols || {},
+                            column_order: tab.colOrderChanged ? tab.columnOrder : null,
+                            row_order: tab.rowOrderChanged ? { start_row: (tab.currentPage - 1) * tab.limit, order: tab.rowOrder } : null
                         })
                     });
                     
-                    if (!res.ok) throw new Error('Overwrite failed');
+                    if (!res.ok) {
+                        const errData = await res.json().catch(() => ({}));
+                        throw new Error(errData.error || 'Overwrite failed');
+                    }
                     
                     loader.classList.add('hidden');
                     alert('Changes saved successfully!');
@@ -1276,6 +1600,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     tab.modifiedRows = {};
                     tab.deletedRows = [];
                     tab.deletedCols = [];
+                    tab.addedRows = [];
+                    tab.addedCols = [];
+                    tab.renamedCols = {};
+                    tab.colOrderChanged = false;
+                    tab.rowOrderChanged = false;
                     floatingBar.classList.add('hidden');
                     disableTableEditing(panel);
                     editModeActive = false;
@@ -1290,6 +1619,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         saveEditsBtn.addEventListener('click', () => {
+            if (document.activeElement && document.activeElement.isContentEditable) {
+                document.activeElement.blur();
+            }
             showEditsDiffSummary(tab, panel, floatingBar, disableTableEditing, () => editModeActive = false);
         });
 
@@ -1549,8 +1881,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function changePage(tab, newPage) {
         const hasUnsavedChanges = Object.keys(tab.modifiedRows || {}).length > 0 ||
+            Object.keys(tab.renamedCols || {}).length > 0 ||
+            !!tab.colOrderChanged ||
+            !!tab.rowOrderChanged ||
             (tab.deletedRows && tab.deletedRows.length > 0) ||
-            (tab.deletedCols && tab.deletedCols.length > 0);
+            (tab.deletedCols && tab.deletedCols.length > 0) ||
+            (tab.addedRows && tab.addedRows.length > 0) ||
+            (tab.addedCols && tab.addedCols.length > 0);
         if (hasUnsavedChanges) {
             if (!confirm('You have unsaved edits on this page. Switching pages will discard them. Proceed?')) {
                 return;
@@ -1564,6 +1901,11 @@ document.addEventListener('DOMContentLoaded', () => {
         tab.modifiedRows = {};
         tab.deletedRows = [];
         tab.deletedCols = [];
+        tab.addedRows = [];
+        tab.addedCols = [];
+        tab.renamedCols = {};
+        tab.colOrderChanged = false;
+        tab.rowOrderChanged = false;
         const panel = document.getElementById(`panel-${getSafeId(tab.filepath)}`);
         if (panel) {
             panel.querySelector('.page-input').value = newPage;
@@ -1633,6 +1975,7 @@ document.addEventListener('DOMContentLoaded', () => {
             tab.loading = false;
             tab.totalRows = result.total_rows;
             tab.headers = result.headers;
+            tab.origHeaders = [...result.headers];
             tab.delimiter = result.metadata.delimiter;
             
             // If user selected 'All' and we fetched with outdated count, fetch again with the actual count
@@ -1668,6 +2011,10 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // Slice rows in case server returned more rows than our limit
             tab.data = result.rows.slice(0, tab.limit);
+            const pageStartRow = (tab.currentPage - 1) * tab.limit;
+            tab.rowOrder = Array.from({ length: tab.data.length }, (_, i) => pageStartRow + i);
+            tab.rowOrderChanged = false;
+            tab.colOrderChanged = false;
             
             // Initialize columnOrder and hiddenColumns state
             if (!tab.columnOrder || tab.columnOrder.length !== result.headers.length) {
@@ -1743,6 +2090,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (!tab.deletedRows) tab.deletedRows = [];
         if (!tab.deletedCols) tab.deletedCols = [];
+        if (!tab.addedRows) tab.addedRows = [];
+        if (!tab.addedCols) tab.addedCols = [];
+        const addedColNames = new Set(tab.addedCols.map(c => c.name));
         
         // 1. Draw Headers with drag & drop support
         let headersHtml = '<tr><th>#</th>';
@@ -1751,35 +2101,75 @@ document.addEventListener('DOMContentLoaded', () => {
             if (tab.hiddenColumns.has(hName)) return; // skip hidden
             
             const isColDeleted = tab.deletedCols.includes(hName);
-            const colDelClass = isColDeleted ? 'col-deleted' : '';
+            const isColAdded = addedColNames.has(hName);
+            const isColRenamed = tab.renamedCols && tab.renamedCols[colIdx] !== undefined;
+            const colClass = `${isColDeleted ? 'col-deleted' : ''} ${isColAdded ? 'col-added' : ''} ${isColRenamed ? 'col-renamed' : ''}`.trim();
             
-            headersHtml += `<th draggable="true" data-col-idx="${colIdx}" class="col-header-cell ${colDelClass}" style="position: relative;">
-                <span class="col-name">${escapeHtml(hName)}</span>
+            headersHtml += `<th draggable="true" data-col-idx="${colIdx}" class="col-header-cell ${colClass}" style="padding-right: 42px;">
+                <span class="col-name" data-col-idx="${colIdx}">${escapeHtml(hName)}</span>
+                <button type="button" class="col-dup-btn" title="Duplicate Column" data-col-idx="${colIdx}" style="position: absolute; right: 22px; top: 50%; transform: translateY(-50%);">&#10697;</button>
                 <button type="button" class="col-delete-btn" title="Delete Column" data-col-name="${escapeHtml(hName)}" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%);">&times;</button>
             </th>`;
         });
         headersHtml += '</tr>';
         thead.innerHTML = headersHtml;
         
-        // 2. Draw Rows
+        function renderAddedRowHtml(entry, aIdx) {
+            const addedRow = entry.cells || entry;
+            let html = `<tr data-added-row-idx="${aIdx}" class="row-added">
+                <td class="row-index-cell">
+                    <span class="row-num">+${aIdx + 1}</span>
+                    <span style="display:inline-flex; gap:2px; align-items:center;">
+                        <button type="button" class="row-dup-btn" title="Duplicate Row" data-added-row-idx="${aIdx}">&#10697;</button>
+                        <button type="button" class="row-delete-btn" title="Remove Added Row" data-added-row-idx="${aIdx}">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                        </button>
+                    </span>
+                </td>`;
+            tab.columnOrder.forEach(colIdx => {
+                const hName = headers[colIdx];
+                if (tab.hiddenColumns.has(hName)) return;
+                const isColDeleted = tab.deletedCols.includes(hName);
+                const isColAdded = addedColNames.has(hName);
+                const colClass = `${isColDeleted ? 'col-deleted' : ''} ${isColAdded ? 'col-added' : ''}`.trim();
+                const cellVal = addedRow[colIdx] !== undefined ? addedRow[colIdx] : '';
+                html += `<td title="${escapeHtml(cellVal)}" class="${colClass}">${escapeHtml(cellVal)}</td>`;
+            });
+            html += '</tr>';
+            return html;
+        }
+
+        // 2. Draw Rows (respecting tab.rowOrder and inline duplicated rows)
         let tbodyHtml = '';
-        const startingIndex = (pageNum - 1) * limitVal + 1;
+        const pageStartRow = (pageNum - 1) * limitVal;
+        const effectiveRowOrder = (tab.rowOrder && tab.rowOrder.length === rows.length)
+            ? tab.rowOrder
+            : Array.from({ length: rows.length }, (_, i) => pageStartRow + i);
         
-        rows.forEach((row, i) => {
-            const rowIndex = startingIndex + i;
-            const rowDataIdx = rowIndex - 1; // original file row index
+        effectiveRowOrder.forEach((rowDataIdx, visualIdx) => {
+            const localOffset = rowDataIdx - pageStartRow;
+            const row = rows[localOffset];
+            if (!row) return;
+            const rowIndex = rowDataIdx + 1;
             const isRowDeleted = tab.deletedRows.includes(rowDataIdx);
             const rowDelClass = isRowDeleted ? 'row-deleted' : '';
+            const displayRow = (tab.modifiedRows && tab.modifiedRows[rowDataIdx]) ? tab.modifiedRows[rowDataIdx] : row;
             
-            tbodyHtml += `<tr id="tr-idx-${rowIndex}" data-row-idx="${rowDataIdx}" class="${rowDelClass}">
+            tbodyHtml += `<tr id="tr-idx-${rowIndex}" data-row-idx="${rowDataIdx}" draggable="true" class="${rowDelClass}">
                 <td class="row-index-cell">
-                    <span class="row-num">${rowIndex.toLocaleString()}</span>
-                    <button type="button" class="row-delete-btn" title="Delete Row" data-row-idx="${rowDataIdx}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;">
-                            <polyline points="3 6 5 6 21 6"></polyline>
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                        </svg>
-                    </button>
+                    <span style="display:inline-flex; align-items:center;"><span class="row-drag-handle" title="Drag to reorder row">&#8942;&#8942;</span><span class="row-num">${rowIndex.toLocaleString()}</span></span>
+                    <span style="display:inline-flex; gap:2px; align-items:center;">
+                        <button type="button" class="row-dup-btn" title="Duplicate Row" data-row-idx="${rowDataIdx}">&#10697;</button>
+                        <button type="button" class="row-delete-btn" title="Delete Row" data-row-idx="${rowDataIdx}">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                        </button>
+                    </span>
                 </td>`;
             
             tab.columnOrder.forEach(colIdx => {
@@ -1787,22 +2177,38 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (tab.hiddenColumns.has(hName)) return; // skip hidden
                 
                 const isColDeleted = tab.deletedCols.includes(hName);
-                const colDelClass = isColDeleted ? 'col-deleted' : '';
+                const isColAdded = addedColNames.has(hName);
+                const colClass = `${isColDeleted ? 'col-deleted' : ''} ${isColAdded ? 'col-added' : ''}`.trim();
                 
-                const cellVal = row[colIdx] !== undefined ? row[colIdx] : '';
-                tbodyHtml += `<td title="${escapeHtml(cellVal)}" class="${colDelClass}">${escapeHtml(cellVal)}</td>`;
+                const cellVal = displayRow[colIdx] !== undefined ? displayRow[colIdx] : '';
+                tbodyHtml += `<td title="${escapeHtml(cellVal)}" class="${colClass}">${escapeHtml(cellVal)}</td>`;
             });
             tbodyHtml += '</tr>';
+
+            // Render any rows duplicated directly below this row
+            tab.addedRows.forEach((entry, aIdx) => {
+                if (entry.after_row_idx === rowDataIdx) {
+                    tbodyHtml += renderAddedRowHtml(entry, aIdx);
+                }
+            });
+        });
+
+        // 2b. Draw trailing Unsaved Added Rows (+ Row)
+        tab.addedRows.forEach((entry, aIdx) => {
+            if (entry.after_row_idx === null || entry.after_row_idx === undefined) {
+                tbodyHtml += renderAddedRowHtml(entry, aIdx);
+            }
         });
         
         const visibleColsCount = tab.columnOrder.filter(idx => !tab.hiddenColumns.has(headers[idx])).length;
-        if (rows.length === 0) {
+        if (rows.length === 0 && tab.addedRows.length === 0) {
             tbodyHtml = `<tr><td colspan="${visibleColsCount + 1}" style="text-align: center; color: var(--text-muted); font-style: italic;">No rows on this page</td></tr>`;
         }
         
         tbody.innerHTML = tbodyHtml;
         
         setupHeaderDragAndDrop(panel, tab);
+        setupRowDragAndDrop(panel, tab);
         
         const editModeToggleBtn = panel.querySelector('.edit-mode-toggle-btn');
         if (editModeToggleBtn && editModeToggleBtn.classList.contains('active')) {
@@ -1871,14 +2277,95 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     
                     tab.columnOrder.splice(adjustedTargetIdx, 0, srcIdx);
+                    tab.colOrderChanged = tab.columnOrder.some((val, idx) => val !== idx);
                     
                     renderTableGrid(panel, tab, tab.currentPage, tab.limit);
+                    if (typeof panel.updateFloatingBar === 'function') {
+                        panel.updateFloatingBar(tab, panel);
+                    }
                 }
             });
             
             th.addEventListener('dragend', () => {
                 th.classList.remove('dragging');
                 ths.forEach(item => item.classList.remove('drag-over-left', 'drag-over-right'));
+            });
+        });
+    }
+
+    function setupRowDragAndDrop(panel, tab) {
+        const table = panel.querySelector('.spreadsheet-table');
+        const trs = panel.querySelectorAll('.spreadsheet-table tbody tr[data-row-idx]');
+        let dragSrcRow = null;
+
+        trs.forEach(tr => {
+            tr.addEventListener('focusin', (e) => {
+                if (e.target && e.target.isContentEditable) {
+                    tr.setAttribute('draggable', 'false');
+                }
+            });
+            tr.addEventListener('focusout', () => {
+                tr.setAttribute('draggable', 'true');
+            });
+            tr.addEventListener('dragstart', (e) => {
+                if (!table || !table.classList.contains('edit-active')) {
+                    e.preventDefault();
+                    return;
+                }
+                dragSrcRow = tr;
+                tr.classList.add('row-dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', tr.dataset.rowIdx);
+            });
+            tr.addEventListener('dragover', (e) => {
+                if (!dragSrcRow || !table || !table.classList.contains('edit-active')) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const rect = tr.getBoundingClientRect();
+                if (e.clientY - rect.top < rect.height / 2) {
+                    tr.classList.add('row-drag-over-top');
+                    tr.classList.remove('row-drag-over-bottom');
+                } else {
+                    tr.classList.add('row-drag-over-bottom');
+                    tr.classList.remove('row-drag-over-top');
+                }
+            });
+            tr.addEventListener('dragleave', () => {
+                tr.classList.remove('row-drag-over-top', 'row-drag-over-bottom');
+            });
+            tr.addEventListener('drop', (e) => {
+                if (!dragSrcRow || dragSrcRow === tr || !table || !table.classList.contains('edit-active')) return;
+                e.stopPropagation();
+                e.preventDefault();
+                tr.classList.remove('row-drag-over-top', 'row-drag-over-bottom');
+
+                const srcRowIdx = parseInt(dragSrcRow.dataset.rowIdx);
+                const destRowIdx = parseInt(tr.dataset.rowIdx);
+                const pageStartRow = (tab.currentPage - 1) * tab.limit;
+                if (!tab.rowOrder || tab.rowOrder.length !== tab.data.length) {
+                    tab.rowOrder = Array.from({ length: tab.data.length }, (_, i) => pageStartRow + i);
+                }
+
+                const srcPos = tab.rowOrder.indexOf(srcRowIdx);
+                const destPos = tab.rowOrder.indexOf(destRowIdx);
+                if (srcPos === -1 || destPos === -1) return;
+
+                const rect = tr.getBoundingClientRect();
+                let targetPos = (e.clientY - rect.top >= rect.height / 2) ? destPos + 1 : destPos;
+                tab.rowOrder.splice(srcPos, 1);
+                if (srcPos < targetPos) targetPos -= 1;
+                tab.rowOrder.splice(targetPos, 0, srcRowIdx);
+
+                tab.rowOrderChanged = tab.rowOrder.some((val, idx) => val !== pageStartRow + idx);
+                renderTableGrid(panel, tab, tab.currentPage, tab.limit);
+                if (typeof panel.updateFloatingBar === 'function') {
+                    panel.updateFloatingBar(tab, panel);
+                }
+            });
+            tr.addEventListener('dragend', () => {
+                tr.classList.remove('row-dragging');
+                trs.forEach(r => r.classList.remove('row-drag-over-top', 'row-drag-over-bottom'));
+                dragSrcRow = null;
             });
         });
     }
@@ -2621,6 +3108,80 @@ document.addEventListener('DOMContentLoaded', () => {
                 el.diffSummaryBody.appendChild(tr);
             });
         }
+
+        // 3b. Render added / duplicated rows
+        if (tab.addedRows && tab.addedRows.length > 0) {
+            tab.addedRows.forEach((entry, aIdx) => {
+                const addedRow = entry.cells || entry;
+                const tr = document.createElement('tr');
+                const preview = addedRow.slice(0, 3).join(', ') + (addedRow.length > 3 ? '...' : '');
+                const posLabel = (entry.after_row_idx !== null && entry.after_row_idx !== undefined)
+                    ? `After Line ${entry.after_row_idx + 2}`
+                    : `New #${aIdx + 1}`;
+                tr.innerHTML = `
+                    <td>${posLabel}</td>
+                    <td><span style="background: rgba(16,185,129,0.15); color: var(--accent-green); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 500;">Row Added</span></td>
+                    <td>-</td>
+                    <td class="diff-cell-added">${escapeHtml(preview || '[Blank Row]')}</td>
+                `;
+                el.diffSummaryBody.appendChild(tr);
+            });
+        }
+
+        // 3c. Render added / duplicated columns
+        if (tab.addedCols && tab.addedCols.length > 0) {
+            tab.addedCols.forEach(ac => {
+                const tr = document.createElement('tr');
+                const srcInfo = ac.source_col_idx !== null && ac.source_col_idx !== undefined
+                    ? `Copy of ${escapeHtml(tab.headers[ac.source_col_idx] || '')}`
+                    : '[Blank Column]';
+                tr.innerHTML = `
+                    <td>-</td>
+                    <td><span style="background: rgba(16,185,129,0.15); color: var(--accent-green); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 500;">Column Added</span></td>
+                    <td>${srcInfo}</td>
+                    <td class="diff-cell-added">${escapeHtml(ac.name)}</td>
+                `;
+                el.diffSummaryBody.appendChild(tr);
+            });
+        }
+
+        // 3d. Render renamed headers
+        if (tab.renamedCols && Object.keys(tab.renamedCols).length > 0) {
+            Object.entries(tab.renamedCols).forEach(([colIdxStr, newName]) => {
+                const cIdx = parseInt(colIdxStr);
+                const oldName = (tab.origHeaders && tab.origHeaders[cIdx]) || `Col ${cIdx + 1}`;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>Header</td>
+                    <td><span style="background: rgba(59,130,246,0.15); color: var(--accent-blue); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 500;">Header Rename</span></td>
+                    <td class="diff-cell-removed">${escapeHtml(oldName)}</td>
+                    <td class="diff-cell-added">${escapeHtml(newName)}</td>
+                `;
+                el.diffSummaryBody.appendChild(tr);
+            });
+        }
+
+        // 3e. Render column / row reordering summary
+        if (tab.colOrderChanged) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>Columns</td>
+                <td><span style="background: rgba(59,130,246,0.15); color: var(--accent-blue); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 500;">Column Reorder</span></td>
+                <td>Original Order</td>
+                <td class="diff-cell-added">${escapeHtml(tab.columnOrder.map(i => tab.headers[i]).join(', '))}</td>
+            `;
+            el.diffSummaryBody.appendChild(tr);
+        }
+        if (tab.rowOrderChanged) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>Page ${tab.currentPage}</td>
+                <td><span style="background: rgba(59,130,246,0.15); color: var(--accent-blue); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 500;">Row Reorder</span></td>
+                <td>Original Row Order</td>
+                <td class="diff-cell-added">${tab.rowOrder.length} rows reordered</td>
+            `;
+            el.diffSummaryBody.appendChild(tr);
+        }
         
         // 4. Reset save destination controls
         const saveModeRadios = document.getElementsByName('save-mode');
@@ -2682,7 +3243,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         dest_filepath: destFilepath,
                         edits: editsList,
                         deleted_rows: tab.deletedRows || [],
-                        deleted_cols: tab.deletedCols || []
+                        deleted_cols: tab.deletedCols || [],
+                        added_rows: tab.addedRows || [],
+                        added_cols: tab.addedCols || [],
+                        renamed_cols: tab.renamedCols || {},
+                        column_order: tab.colOrderChanged ? tab.columnOrder : null,
+                        row_order: tab.rowOrderChanged ? { start_row: (tab.currentPage - 1) * tab.limit, order: tab.rowOrder } : null
                     })
                 });
                 
@@ -2697,6 +3263,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 tab.modifiedRows = {};
                 tab.deletedRows = [];
                 tab.deletedCols = [];
+                tab.addedRows = [];
+                tab.addedCols = [];
+                tab.renamedCols = {};
+                tab.colOrderChanged = false;
+                tab.rowOrderChanged = false;
                 floatingBar.classList.add('hidden');
                 disableTableEditing(panel);
                 clearEditModeActive();
@@ -2720,22 +3291,65 @@ document.addEventListener('DOMContentLoaded', () => {
     // ==========================================
     // EXPORT DATASET HANDLING
     // ==========================================
+    function syncExportModalMultiTabUI() {
+        if (!el.exportMultitabContainer) return;
+        const canMulti = el.exportFormat.value === 'xlsx' && state.openTabs.length > 1;
+        el.exportMultitabContainer.classList.toggle('hidden', !canMulti);
+        if (!canMulti && el.exportMultitabChk) {
+            el.exportMultitabChk.checked = false;
+        }
+        const multiActive = canMulti && el.exportMultitabChk && el.exportMultitabChk.checked;
+        if (el.exportMultitabList) {
+            el.exportMultitabList.classList.toggle('hidden', !multiActive);
+        }
+        if (el.exportScopeGroup) {
+            el.exportScopeGroup.classList.toggle('hidden', multiActive);
+        }
+    }
+
     function openExportModal(tab) {
         activeExportTab = tab;
         el.exportModal.classList.remove('hidden');
+
+        if (el.exportMultitabChk && el.exportMultitabList) {
+            el.exportMultitabChk.checked = false;
+            el.exportMultitabList.innerHTML = '';
+            state.openTabs.forEach((t, idx) => {
+                const lbl = document.createElement('label');
+                lbl.style.cssText = 'display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-secondary); cursor: pointer;';
+                lbl.innerHTML = `<input type="checkbox" class="export-tab-chk" value="${idx}" checked style="cursor:pointer;"> <span>${escapeHtml(t.filename)}</span>`;
+                el.exportMultitabList.appendChild(lbl);
+            });
+        }
+        syncExportModalMultiTabUI();
         
         const panel = document.getElementById(`panel-${getSafeId(tab.filepath)}`);
         const searchClearBtn = panel.querySelector('.tab-search-clear-btn');
         const searchInput = panel.querySelector('.tab-search-input');
-        const isFiltered = searchClearBtn && !searchClearBtn.classList.contains('hidden') && searchInput && searchInput.value.trim() !== '';
+        const hasSearchQuery = !!(searchInput && searchInput.value.trim() !== '');
+        const isSearchActive = !!(searchClearBtn && !searchClearBtn.classList.contains('hidden') && hasSearchQuery);
+        const hasUnsaved = Object.keys(tab.modifiedRows || {}).length > 0 ||
+            (tab.deletedRows && tab.deletedRows.length > 0) ||
+            (tab.deletedCols && tab.deletedCols.length > 0);
         
-        if (isFiltered) {
+        if (el.exportUnsavedContainer && el.exportIncludeUnsaved) {
+            if (hasUnsaved) {
+                el.exportUnsavedContainer.classList.remove('hidden');
+                el.exportIncludeUnsaved.checked = true;
+            } else {
+                el.exportUnsavedContainer.classList.add('hidden');
+                el.exportIncludeUnsaved.checked = false;
+            }
+        }
+        
+        el.exportScopeFilteredOpt.style.display = 'block';
+        if (hasSearchQuery) {
             el.exportScopeFilteredOpt.disabled = false;
-            el.exportScopeFilteredOpt.style.display = 'block';
-            el.exportScope.value = 'filtered'; // default to filtered if active
+            el.exportScopeFilteredOpt.textContent = 'Filtered Search Results Only';
+            el.exportScope.value = isSearchActive ? 'filtered' : 'full';
         } else {
             el.exportScopeFilteredOpt.disabled = true;
-            el.exportScopeFilteredOpt.style.display = 'none';
+            el.exportScopeFilteredOpt.textContent = 'Filtered Search Results Only (no search active)';
             el.exportScope.value = 'full';
         }
     }
@@ -2751,10 +3365,62 @@ document.addEventListener('DOMContentLoaded', () => {
         const tab = activeExportTab;
         const format = el.exportFormat.value;
         const scope = el.exportScope.value;
+        const includeUnsaved = !!(el.exportIncludeUnsaved && el.exportIncludeUnsaved.checked);
+
+        // Multi-tab combined Excel export
+        const isMultiTab = format === 'xlsx' && el.exportMultitabChk && el.exportMultitabChk.checked;
+        if (isMultiTab) {
+            const selectedIndices = Array.from(el.exportMultitabList.querySelectorAll('.export-tab-chk:checked'))
+                .map(chk => parseInt(chk.value));
+            if (selectedIndices.length === 0) {
+                alert('Please select at least one tab to export.');
+                return;
+            }
+            const tabsPayload = selectedIndices.map(idx => {
+                const t = state.openTabs[idx];
+                const colOrderParam = (t.columnOrder || []).map(i => t.headers[i]).join(',');
+                const hiddenColsParam = t.hiddenColumns ? Array.from(t.hiddenColumns).join(',') : '';
+                const modifiedKeys = includeUnsaved ? Object.keys(t.modifiedRows || {}).map(Number).sort((a, b) => a - b) : [];
+                return {
+                    filepath: t.filepath,
+                    sheet_name: t.filename.replace(/\.[^/.]+$/, '').split(/[\\/]/).pop(),
+                    column_order: colOrderParam,
+                    hidden_columns: hiddenColsParam,
+                    edits: modifiedKeys.map(r => ({ row_idx: r, cells: t.modifiedRows[r] })),
+                    deleted_rows: includeUnsaved ? (t.deletedRows || []) : [],
+                    deleted_cols: includeUnsaved ? (t.deletedCols || []) : []
+                };
+            });
+            try {
+                const res = await fetch('/api/export-multi', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tabs: tabsPayload })
+                });
+                if (!res.ok) throw new Error('Multi-tab Excel export failed');
+                const blob = await res.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = 'combined_export.xlsx';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(blobUrl);
+            } catch (err) {
+                alert(`Export failed: ${err.message}`);
+            }
+            closeExportModal();
+            return;
+        }
         
         const panel = document.getElementById(`panel-${getSafeId(tab.filepath)}`);
         const searchInput = panel.querySelector('.tab-search-input');
-        const query = (scope === 'filtered' && searchInput) ? searchInput.value.trim() : '';
+        const searchClearBtn = panel.querySelector('.tab-search-clear-btn');
+        const hasSearchQuery = !!(searchInput && searchInput.value.trim() !== '');
+        const isSearchActive = !!(searchClearBtn && !searchClearBtn.classList.contains('hidden') && hasSearchQuery);
+        const includeSearchFilter = scope === 'filtered' || (scope === 'page' && isSearchActive);
+        const query = (includeSearchFilter && searchInput) ? searchInput.value.trim() : '';
         
         const colChks = panel.querySelectorAll('.cols-dropdown-content .col-chk');
         const checkedCols = Array.from(colChks).filter(c => c.checked).map(c => c.value);
@@ -2763,17 +3429,65 @@ document.addEventListener('DOMContentLoaded', () => {
         const colsParam = isAllColsChecked ? '' : checkedCols.join(',');
         
         const useRegexChk = panel.querySelector('.tab-search-regex-chk');
-        const useRegex = (scope === 'filtered' && useRegexChk) ? useRegexChk.checked : false;
+        const useRegex = (includeSearchFilter && useRegexChk) ? useRegexChk.checked : false;
         
         // Column order
         const colOrderParam = tab.columnOrder.map(idx => tab.headers[idx]).join(',');
         
         // Hidden columns
         const hiddenColsParam = Array.from(tab.hiddenColumns).join(',');
+
+        if (includeUnsaved) {
+            const modifiedKeys = Object.keys(tab.modifiedRows || {}).map(Number).sort((a, b) => a - b);
+            const editsList = modifiedKeys.map(rowIdx => ({
+                row_idx: rowIdx,
+                cells: tab.modifiedRows[rowIdx]
+            }));
+
+            try {
+                const res = await fetch('/api/export', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        filepath: tab.filepath,
+                        format: format,
+                        scope: scope,
+                        page: tab.currentPage,
+                        limit: tab.limit,
+                        query: query,
+                        columns: colsParam,
+                        use_regex: useRegex,
+                        column_order: colOrderParam,
+                        hidden_columns: hiddenColsParam,
+                        edits: editsList,
+                        deleted_rows: tab.deletedRows || [],
+                        deleted_cols: tab.deletedCols || []
+                    })
+                });
+                if (!res.ok) throw new Error('Export failed');
+                const blob = await res.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const filenameBase = tab.filename.replace(/\.[^/.]+$/, '').split(/[\\/]/).pop();
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = `${filenameBase}_export.${format}`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(blobUrl);
+            } catch (err) {
+                alert(`Export failed: ${err.message}`);
+            }
+            closeExportModal();
+            return;
+        }
         
-        // Build URL
+        // Build URL for streaming GET download
         let url = `/api/export?filepath=${encodeURIComponent(tab.filepath)}&format=${format}&scope=${scope}`;
-        if (scope === 'filtered') {
+        if (scope === 'page') {
+            url += `&page=${tab.currentPage}&limit=${tab.limit}`;
+        }
+        if (includeSearchFilter && query) {
             url += `&query=${encodeURIComponent(query)}&columns=${encodeURIComponent(colsParam)}&use_regex=${useRegex}`;
         }
         url += `&column_order=${encodeURIComponent(colOrderParam)}&hidden_columns=${encodeURIComponent(hiddenColsParam)}`;

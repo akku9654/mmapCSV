@@ -160,6 +160,116 @@ class MmapCSVTestCase(unittest.TestCase):
         self.assertEqual(lines[0], 'val,other,val')
         self.assertEqual(lines[1], 'first,mid,second')
 
+    def test_export_page_scope_with_filter(self):
+        res = self.client.get(f'/api/export?filepath={self.comma_csv}&format=json&scope=page&page=1&limit=2&query=Bob')
+        self.assertEqual(res.status_code, 200)
+        parsed = json.loads(res.data.decode('utf-8'))
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]['name'], 'Bob')
+
+    def test_export_post_with_unsaved_edits_and_deletions(self):
+        res = self.client.post('/api/export', json={
+            'filepath': self.comma_csv,
+            'format': 'json',
+            'scope': 'page',
+            'page': 1,
+            'limit': 10,
+            'edits': [{'row_idx': 0, 'cells': ['1', 'Alicia', 'Engineer']}],
+            'deleted_rows': [1],
+            'deleted_cols': ['role'],
+        })
+        self.assertEqual(res.status_code, 200)
+        parsed = json.loads(res.data.decode('utf-8'))
+        self.assertEqual(parsed, [{'id': '1', 'name': 'Alicia'}, {'id': '3', 'name': 'Charlie'}])
+
+    def test_streaming_xlsx_auto_splits_sheets_and_open_excel(self):
+        import openpyxl
+        from services.excel_exporter import write_streaming_xlsx
+
+        xlsx_path = os.path.join(self.test_dir, 'multi.xlsx')
+        rows = [[str(i), f'User_{i}'] for i in range(1, 6)]
+        total, sheets = write_streaming_xlsx(xlsx_path, ['id', 'name'], rows, max_rows_per_sheet=3)
+        self.assertEqual(total, 5)
+        self.assertEqual(sheets, 3)
+
+        wb = openpyxl.load_workbook(xlsx_path, read_only=True)
+        self.assertEqual(wb.sheetnames, ['Sheet1', 'Sheet2', 'Sheet3'])
+        wb.close()
+
+        # Excel files are excluded by default unless include_excel=true
+        res_default = self.client.get(f'/api/select-folder?path={self.test_dir}')
+        self.assertEqual(len(res_default.get_json()['files']), 2)
+        res_with_excel = self.client.get(f'/api/select-folder?path={self.test_dir}&include_excel=true')
+        self.assertEqual(len(res_with_excel.get_json()['files']), 3)
+
+        res = self.client.post('/api/open-excel', json={'filepath': xlsx_path})
+        self.assertEqual(res.status_code, 200)
+        opened = res.get_json()
+        self.assertEqual(len(opened['sheets']), 3)
+
+        preview = self.client.get(f"/api/file-preview?filepath={opened['sheets'][0]['csv_path']}&page=1&limit=10")
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.get_json()['headers'], ['id', 'name'])
+        self.assertEqual(preview.get_json()['total_rows'], 2)
+
+    def test_export_multiple_tabs_into_single_excel(self):
+        import io
+        import openpyxl
+
+        res = self.client.post('/api/export-multi', json={
+            'tabs': [
+                {'filepath': self.comma_csv, 'sheet_name': 'UsersSheet'},
+                {'filepath': self.pipe_csv, 'sheet_name': 'ItemsSheet'},
+            ]
+        })
+        self.assertEqual(res.status_code, 200)
+        wb = openpyxl.load_workbook(io.BytesIO(res.data), read_only=True)
+        self.assertEqual(wb.sheetnames, ['UsersSheet', 'ItemsSheet'])
+        wb.close()
+
+    def test_save_edits_add_and_duplicate_rows_and_cols(self):
+        res = self.client.post('/api/save-edits', json={
+            'filepath': self.comma_csv,
+            'dest_filepath': self.comma_csv,
+            'edits': [],
+            'deleted_rows': [],
+            'deleted_cols': [],
+            'added_cols': [
+                {'name': 'name_copy', 'source_col_idx': 1},
+                {'name': 'notes', 'source_col_idx': None},
+            ],
+            'added_rows': [
+                {'cells': ['1b', 'Alice_dup', 'Engineer', 'Alice_dup', 'Dup'], 'after_row_idx': 0},
+                {'cells': ['4', 'Diana', 'QA', 'Diana', 'New hire'], 'after_row_idx': None},
+            ],
+            'renamed_cols': {'2': 'title'},
+        })
+        self.assertEqual(res.status_code, 200)
+
+        preview = self.client.get(f'/api/file-preview?filepath={self.comma_csv}&page=1&limit=10').get_json()
+        self.assertEqual(preview['headers'], ['id', 'name', 'title', 'name_copy', 'notes'])
+        self.assertEqual(preview['total_rows'], 5)
+        self.assertEqual(preview['rows'][0], ['1', 'Alice', 'Engineer', 'Alice', ''])
+        self.assertEqual(preview['rows'][1], ['1b', 'Alice_dup', 'Engineer', 'Alice_dup', 'Dup'])
+        self.assertEqual(preview['rows'][4], ['4', 'Diana', 'QA', 'Diana', 'New hire'])
+
+    def test_save_edits_reorder_cols_and_rows(self):
+        res = self.client.post('/api/save-edits', json={
+            'filepath': self.comma_csv,
+            'dest_filepath': self.comma_csv,
+            'column_order': [2, 0, 1],
+            'row_order': {'start_row': 0, 'order': [2, 0, 1]},
+        })
+        self.assertEqual(res.status_code, 200)
+
+        preview = self.client.get(f'/api/file-preview?filepath={self.comma_csv}&page=1&limit=10').get_json()
+        self.assertEqual(preview['headers'], ['role', 'id', 'name'])
+        self.assertEqual(preview['rows'], [
+            ['Manager', '3', 'Charlie'],
+            ['Engineer', '1', 'Alice'],
+            ['Designer', '2', 'Bob'],
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

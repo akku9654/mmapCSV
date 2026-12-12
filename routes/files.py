@@ -99,6 +99,7 @@ def browse_dir():
 def select_folder():
     """List CSV files and their index statuses inside a selected folder recursively."""
     folder_path = request.args.get('path', '')
+    include_excel = request.args.get('include_excel', 'false').lower() == 'true'
     if not folder_path or not os.path.exists(folder_path):
         return jsonify({'error': 'Invalid folder path'}), 400
 
@@ -113,7 +114,8 @@ def select_folder():
             dirs[:] = [d for d in dirs if not d.startswith('.')]
 
             for file in files:
-                if file.lower().endswith('.csv'):
+                lower_name = file.lower()
+                if lower_name.endswith('.csv'):
                     full_path = os.path.join(root, file)
                     rel_path = os.path.relpath(full_path, folder_path)
                     rel_path_display = rel_path.replace('\\', '/')
@@ -125,6 +127,7 @@ def select_folder():
                     csv_files.append({
                         'filename': rel_path_display,
                         'filepath': full_path,
+                        'is_excel': False,
                         'size_bytes': stat.st_size,
                         'modified_time': stat.st_mtime,
                         'indexing_status': status['status'],
@@ -132,6 +135,24 @@ def select_folder():
                         'rows_count': status.get('rows_count', None),
                         'delimiter': metadata.get('delimiter', None) if metadata else None,
                         'headers_count': len(metadata.get('headers', [])) if metadata else None
+                    })
+                elif include_excel and lower_name.endswith(('.xlsx', '.xls')) and not file.startswith('~$'):
+                    full_path = os.path.join(root, file)
+                    rel_path = os.path.relpath(full_path, folder_path)
+                    rel_path_display = rel_path.replace('\\', '/')
+                    stat = os.stat(full_path)
+
+                    csv_files.append({
+                        'filename': rel_path_display,
+                        'filepath': full_path,
+                        'is_excel': True,
+                        'size_bytes': stat.st_size,
+                        'modified_time': stat.st_mtime,
+                        'indexing_status': 'excel',
+                        'indexing_progress': 100,
+                        'rows_count': None,
+                        'delimiter': ',',
+                        'headers_count': None
                     })
 
         csv_files.sort(key=lambda x: x['filename'].lower())
@@ -142,6 +163,27 @@ def select_folder():
         })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@files_bp.route('/api/open-excel', methods=['POST'])
+def open_excel():
+    """Convert an Excel workbook (.xlsx/.xls) to cached CSV sheets and return their paths."""
+    from services.excel_reader import convert_excel_to_cached_csvs
+
+    data = request.json or {}
+    filepath = data.get('filepath', '')
+    if not filepath or not os.path.exists(filepath):
+        return jsonify({'error': 'File not found'}), 404
+
+    allowed, filepath = is_path_allowed(filepath)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
+
+    try:
+        sheets = convert_excel_to_cached_csvs(filepath)
+        return jsonify({'status': 'success', 'sheets': sheets})
+    except Exception as e:
+        return jsonify({'error': f'Failed to open Excel file: {str(e)}'}), 500
 
 
 @files_bp.route('/api/trigger-index', methods=['POST'])

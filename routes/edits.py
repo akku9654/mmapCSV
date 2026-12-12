@@ -20,6 +20,11 @@ def save_edits():
     edits = data.get('edits', [])
     deleted_rows = data.get('deleted_rows', [])
     deleted_cols = data.get('deleted_cols', [])
+    added_rows = data.get('added_rows', [])
+    added_cols = data.get('added_cols', [])
+    renamed_cols = data.get('renamed_cols', {})
+    column_order = data.get('column_order', None)
+    row_order = data.get('row_order', None)
 
     if not filepath or not os.path.exists(filepath):
         return jsonify({'error': 'Invalid filepath'}), 400
@@ -29,7 +34,7 @@ def save_edits():
     if not allowed_src or not allowed_dst:
         return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
 
-    if filepath == dest_filepath and not edits and not deleted_rows and not deleted_cols:
+    if filepath == dest_filepath and not edits and not deleted_rows and not deleted_cols and not added_rows and not added_cols and not renamed_cols and not column_order and not row_order:
         return jsonify({'status': 'success', 'message': 'No changes to apply'})
 
     status = get_indexing_status(filepath)
@@ -40,12 +45,46 @@ def save_edits():
         delimiter = detect_delimiter(filepath)
         original_headers = get_csv_headers(filepath, delimiter)
 
+    renamed_cols_dict = {int(k): str(v) for k, v in renamed_cols.items() if str(v).strip()}
     deleted_cols_set = set(deleted_cols)
-    keep_col_indices = [i for i, h in enumerate(original_headers) if h not in deleted_cols_set]
-    new_headers = [original_headers[i] for i in keep_col_indices]
+    orig_len = len(original_headers)
+
+    # Build unified ordered column plan (original + added columns, excluding deleted)
+    total_cols = orig_len + len(added_cols)
+    if column_order:
+        ordered_indices = [int(i) for i in column_order if 0 <= int(i) < total_cols]
+        seen = set(ordered_indices)
+        for i in range(total_cols):
+            if i not in seen:
+                ordered_indices.append(i)
+    else:
+        ordered_indices = list(range(total_cols))
+
+    final_col_plan = []
+    new_headers = []
+    for idx in ordered_indices:
+        if idx < orig_len:
+            orig_name = original_headers[idx]
+            eff_name = renamed_cols_dict.get(idx, orig_name)
+            if orig_name in deleted_cols_set or eff_name in deleted_cols_set:
+                continue
+            final_col_plan.append(('orig', idx, None))
+            new_headers.append(eff_name)
+        else:
+            ac = added_cols[idx - orig_len]
+            c_name = ac.get('name')
+            if not c_name or c_name in deleted_cols_set:
+                continue
+            final_col_plan.append(('added', idx, ac.get('source_col_idx')))
+            new_headers.append(c_name)
 
     deleted_rows_set = set(int(r) for r in deleted_rows)
-    edits_dict = {int(e['row_idx']): e['cells'] for e in edits}
+    edits_dict = {int(e['row_idx']): list(e['cells']) for e in edits}
+
+    reorder_start = int(row_order['start_row']) if (row_order and 'start_row' in row_order and row_order.get('order')) else None
+    reorder_list = [int(r) for r in row_order['order']] if reorder_start is not None else []
+    reorder_end = (reorder_start + len(reorder_list)) if reorder_start is not None else None
+    reorder_buffer = {}
 
     reader_cache.evict(filepath, dest_filepath)
 
@@ -65,19 +104,72 @@ def save_edits():
             reader = csv.reader(f_in, delimiter=delimiter)
             line_num = 1
 
+            def project_row(cells, is_edited=False):
+                while len(cells) < orig_len:
+                    cells.append('')
+                out_row = []
+                for kind, idx, src_idx in final_col_plan:
+                    if kind == 'orig':
+                        out_row.append(cells[idx])
+                    else:
+                        if is_edited and idx < len(cells):
+                            out_row.append(cells[idx])
+                        else:
+                            val = cells[src_idx] if (src_idx is not None and 0 <= src_idx < len(cells)) else ''
+                            out_row.append(val)
+                return out_row
+
+            def format_added_row(raw_entry):
+                r_cells = list(raw_entry.get('cells', raw_entry) if isinstance(raw_entry, dict) else raw_entry)
+                while len(r_cells) < total_cols:
+                    r_cells.append('')
+                return [r_cells[idx] for _, idx, _ in final_col_plan]
+
+            inline_added = {}
+            trailing_added = []
+            for entry in added_rows:
+                after_idx = entry.get('after_row_idx') if isinstance(entry, dict) else None
+                if after_idx is not None:
+                    inline_added.setdefault(int(after_idx), []).append(entry)
+                else:
+                    trailing_added.append(entry)
+
+            def flush_reordered_window():
+                for target_idx in reorder_list:
+                    if target_idx in reorder_buffer:
+                        writer.writerow(reorder_buffer[target_idx])
+                    if target_idx in inline_added:
+                        for entry in inline_added[target_idx]:
+                            writer.writerow(format_added_row(entry))
+
             for row in reader:
                 row_idx = line_num - 1
-                if row_idx in deleted_rows_set:
-                    line_num += 1
-                    continue
+                in_reorder_window = reorder_start is not None and reorder_start <= row_idx < reorder_end
 
-                cells = edits_dict[row_idx] if row_idx in edits_dict else row
-                while len(cells) < len(original_headers):
-                    cells.append('')
+                if row_idx not in deleted_rows_set:
+                    is_edited = row_idx in edits_dict
+                    cells = list(edits_dict[row_idx]) if is_edited else list(row)
+                    projected = project_row(cells, is_edited=is_edited)
+                    if in_reorder_window:
+                        reorder_buffer[row_idx] = projected
+                    else:
+                        writer.writerow(projected)
 
-                new_row = [cells[i] for i in keep_col_indices]
-                writer.writerow(new_row)
+                if not in_reorder_window and row_idx in inline_added:
+                    for entry in inline_added[row_idx]:
+                        writer.writerow(format_added_row(entry))
+
+                if reorder_end is not None and row_idx == reorder_end - 1:
+                    flush_reordered_window()
+                    reorder_buffer.clear()
+
                 line_num += 1
+
+            if reorder_buffer:
+                flush_reordered_window()
+
+            for entry in trailing_added:
+                writer.writerow(format_added_row(entry))
 
         if os.path.exists(dest_filepath):
             os.remove(dest_filepath)
