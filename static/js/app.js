@@ -343,6 +343,35 @@ document.addEventListener('DOMContentLoaded', () => {
             el.cancelExportBtn.addEventListener('click', closeExportModal);
             el.submitExportBtn.addEventListener('click', executeExport);
         }
+
+        // Global Keyboard Shortcuts (Esc to close modals, Ctrl+F to focus search)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (el.folderExplorerModal && !el.folderExplorerModal.classList.contains('hidden')) {
+                    closeFolderModal();
+                } else if (el.findReplaceModal && !el.findReplaceModal.classList.contains('hidden')) {
+                    closeFindReplaceModal();
+                } else if (el.diffSummaryModal && !el.diffSummaryModal.classList.contains('hidden')) {
+                    el.diffSummaryModal.classList.add('hidden');
+                } else if (el.exportModal && !el.exportModal.classList.contains('hidden')) {
+                    closeExportModal();
+                }
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+                if (state.activeTabPath === 'search' && el.globalSearchQuery) {
+                    e.preventDefault();
+                    el.globalSearchQuery.focus();
+                    el.globalSearchQuery.select();
+                } else if (state.activeTabPath) {
+                    const panel = document.getElementById(`panel-${getSafeId(state.activeTabPath)}`);
+                    const searchInput = panel ? panel.querySelector('.tab-search-input') : null;
+                    if (searchInput) {
+                        e.preventDefault();
+                        searchInput.focus();
+                        searchInput.select();
+                    }
+                }
+            }
+        });
     }
 
     // UTILITIES

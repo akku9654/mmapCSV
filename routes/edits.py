@@ -4,6 +4,7 @@ import re
 import shutil
 from flask import Blueprint, jsonify, request
 
+from services.path_guard import is_path_allowed
 from services.reader_cache import reader_cache
 from utils.indexer import build_index, detect_delimiter, get_csv_headers, get_indexing_status
 
@@ -23,8 +24,10 @@ def save_edits():
     if not filepath or not os.path.exists(filepath):
         return jsonify({'error': 'Invalid filepath'}), 400
 
-    filepath = os.path.abspath(filepath)
-    dest_filepath = os.path.abspath(dest_filepath)
+    allowed_src, filepath = is_path_allowed(filepath)
+    allowed_dst, dest_filepath = is_path_allowed(dest_filepath)
+    if not allowed_src or not allowed_dst:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
 
     if filepath == dest_filepath and not edits and not deleted_rows and not deleted_cols:
         return jsonify({'status': 'success', 'message': 'No changes to apply'})
@@ -119,11 +122,16 @@ def find_replace():
     if scope == 'file':
         if not filepath or not os.path.exists(filepath):
             return jsonify({'error': 'Invalid filepath'}), 400
-        files_to_process.append(os.path.abspath(filepath))
+        allowed, filepath = is_path_allowed(filepath)
+        if not allowed:
+            return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
+        files_to_process.append(filepath)
     else:
         if not folder_path or not os.path.exists(folder_path):
             return jsonify({'error': 'Invalid folder path'}), 400
-        folder_path = os.path.abspath(folder_path)
+        allowed, folder_path = is_path_allowed(folder_path)
+        if not allowed:
+            return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
         for root, dirs, files in os.walk(folder_path):
             dirs[:] = [d for d in dirs if not d.startswith('.')]
             for file in files:

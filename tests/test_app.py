@@ -135,6 +135,31 @@ class MmapCSVTestCase(unittest.TestCase):
                 parsed = json.loads(res.data.decode('utf-8'))
                 self.assertEqual(parsed[0]['name'], 'Alice')
 
+    def test_mmapcsv_root_confinement(self):
+        outside_dir = tempfile.mkdtemp()
+        try:
+            os.environ['MMAPCSV_ROOT'] = self.test_dir
+            res_ok = self.client.get(f'/api/select-folder?path={self.test_dir}')
+            self.assertEqual(res_ok.status_code, 200)
+
+            res_blocked = self.client.get(f'/api/select-folder?path={outside_dir}')
+            self.assertEqual(res_blocked.status_code, 403)
+        finally:
+            os.environ.pop('MMAPCSV_ROOT', None)
+            shutil.rmtree(outside_dir, ignore_errors=True)
+
+    def test_export_preserves_duplicate_column_headers(self):
+        dup_csv = os.path.join(self.test_dir, 'dup_headers.csv')
+        with open(dup_csv, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('val,other,val\n')
+            f.write('first,mid,second\n')
+
+        res = self.client.get(f'/api/export?filepath={dup_csv}&format=csv&scope=full')
+        self.assertEqual(res.status_code, 200)
+        lines = res.data.decode('utf-8-sig').strip().splitlines()
+        self.assertEqual(lines[0], 'val,other,val')
+        self.assertEqual(lines[1], 'first,mid,second')
+
 
 if __name__ == '__main__':
     unittest.main()

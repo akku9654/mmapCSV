@@ -5,6 +5,7 @@ import re
 import threading
 from flask import Blueprint, Response, jsonify, request
 
+from services.path_guard import is_path_allowed
 from utils.indexer import detect_delimiter, get_csv_headers, get_indexing_status
 from utils.searcher import stream_global_search
 
@@ -24,7 +25,9 @@ def global_search():
     if not folder_path or not query or not search_id:
         return jsonify({'error': 'Missing required query parameters'}), 400
 
-    folder_path = os.path.abspath(folder_path)
+    allowed, folder_path = is_path_allowed(folder_path)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
     cancel_event = threading.Event()
     active_searches[search_id] = cancel_event
 
@@ -68,7 +71,9 @@ def file_search():
     if not filepath or not os.path.exists(filepath) or not query_str:
         return jsonify({'error': 'Missing parameters'}), 400
 
-    filepath = os.path.abspath(filepath)
+    allowed, filepath = is_path_allowed(filepath)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
     status = get_indexing_status(filepath)
 
     if status['status'] == 'completed':

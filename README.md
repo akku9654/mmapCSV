@@ -63,6 +63,8 @@ Built with **Python Flask** on the backend and **Vanilla JS & CSS** on the front
 *   **Column Visibility Toggle:** Show or hide columns dynamically through a checkable dropdown.
 *   **Wide Dataset Auto-Scaling:** Automatically adjusts page limits (down to 15 rows) for wide CSVs (e.g., 700+ columns) to avoid browser rendering lag.
 *   **Column Search Filters:** Quick search filters inside dropdowns for effortlessly managing hundreds of columns.
+*   **Light & Dark Themes:** One-click theme toggle in the top bar with `localStorage` persistence.
+*   **Keyboard Shortcuts:** `Ctrl+F` / `Cmd+F` to focus the active tab or global search bar, and `Esc` to close open modals.
 
 ### 3. Inline Editing & Global Find-and-Replace
 *   **In-Place Cell Editing:** Edit cells directly inside the browser grid with visual dashed-border highlights for changes.
@@ -118,10 +120,16 @@ graph TD
     python -m unittest discover -s tests -v
     ```
 
+5.  **Run Benchmark (1M Rows):**
+    ```bash
+    python benchmarks/bench.py
+    ```
+
 ---
 
 ## 📝 Design Notes & Limitations
 *   **How `mmap` is used:** `build_index` compiles a binary `uint64` offset table (`.idx`). `IndexedCSVReader` memory-maps the `.idx` file for $O(1)$ offset lookups and seeks directly to the requested byte range in the CSV file.
+*   **Workspace confinement (optional):** Set `MMAPCSV_ROOT=/path/to/data` to restrict all file browsing, search, editing, and export endpoints to a single root directory.
 *   **Row assumption:** Offset indexing scans raw `\n` byte boundaries, assuming single-line CSV records (quoted fields containing embedded newlines are not supported).
 
 ---

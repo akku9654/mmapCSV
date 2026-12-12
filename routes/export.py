@@ -7,6 +7,7 @@ import uuid
 from flask import Blueprint, Response, jsonify, request
 
 import utils.indexer as indexer_mod
+from services.path_guard import is_path_allowed
 from utils.indexer import detect_delimiter, get_csv_headers, get_indexing_status
 
 export_bp = Blueprint('export', __name__)
@@ -29,7 +30,9 @@ def export_dataset():
     if not filepath or not os.path.exists(filepath):
         return jsonify({'error': 'File not found'}), 404
 
-    filepath = os.path.abspath(filepath)
+    allowed, filepath = is_path_allowed(filepath)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
     status = get_indexing_status(filepath)
 
     if status['status'] == 'completed':
@@ -39,9 +42,22 @@ def export_dataset():
         delimiter = detect_delimiter(filepath)
         headers = get_csv_headers(filepath, delimiter)
 
-    col_order_list = [c.strip() for c in column_order.split(',') if c.strip()] if column_order else headers
+    col_order_list = [c.strip() for c in column_order.split(',') if c.strip()] if column_order else list(headers)
     hidden_cols_set = set([c.strip() for c in hidden_columns.split(',') if c.strip()]) if hidden_columns else set()
-    export_headers = [h for h in col_order_list if h not in hidden_cols_set and h in headers]
+
+    # Map ordered export headers to unique column indices so duplicate header names don't collide
+    used_indices = set()
+    export_col_indices = []
+    export_headers = []
+    for h in col_order_list:
+        if h in hidden_cols_set:
+            continue
+        for idx, orig_h in enumerate(headers):
+            if orig_h == h and idx not in used_indices:
+                used_indices.add(idx)
+                export_col_indices.append(idx)
+                export_headers.append(orig_h)
+                break
 
     if scope == 'filtered' and not query_str:
         scope = 'full'
@@ -140,8 +156,7 @@ def export_dataset():
             for row in generate_rows():
                 while len(row) < len(headers):
                     row.append('')
-                row_dict = dict(zip(headers, row))
-                filtered_row = [row_dict.get(h, '') for h in export_headers]
+                filtered_row = [row[i] for i in export_col_indices]
                 writer.writerow(filtered_row)
                 yield buf.getvalue()
                 buf.seek(0)
@@ -160,8 +175,7 @@ def export_dataset():
             for row in generate_rows():
                 while len(row) < len(headers):
                     row.append('')
-                row_dict = dict(zip(headers, row))
-                filtered_row = [row_dict.get(h, '') for h in export_headers]
+                filtered_row = [row[i] for i in export_col_indices]
                 export_dict = dict(zip(export_headers, filtered_row))
 
                 line = json.dumps(export_dict)
@@ -199,8 +213,7 @@ def export_dataset():
                     break
                 while len(row) < len(headers):
                     row.append('')
-                row_dict = dict(zip(headers, row))
-                filtered_row = [row_dict.get(h, '') for h in export_headers]
+                filtered_row = [row[i] for i in export_col_indices]
                 ws.append(filtered_row)
                 row_count += 1
 

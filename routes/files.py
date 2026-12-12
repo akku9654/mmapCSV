@@ -4,6 +4,7 @@ import threading
 import time
 from flask import Blueprint, jsonify, render_template, request
 
+from services.path_guard import is_path_allowed
 from services.reader_cache import reader_cache
 from utils.indexer import (
     CACHE_DIR,
@@ -43,16 +44,22 @@ def browse_dir():
     path = request.args.get('path', '')
 
     if not path:
-        drives = get_drives()
-        return jsonify({
-            'current_path': '',
-            'parent_path': '',
-            'directories': [{'name': d, 'path': d} for d in drives],
-            'is_root': True
-        })
+        root_env = os.environ.get('MMAPCSV_ROOT', '').strip()
+        if root_env and os.path.isdir(root_env):
+            path = os.path.abspath(root_env)
+        else:
+            drives = get_drives()
+            return jsonify({
+                'current_path': '',
+                'parent_path': '',
+                'directories': [{'name': d, 'path': d} for d in drives],
+                'is_root': True
+            })
 
     try:
-        path = os.path.abspath(path)
+        allowed, path = is_path_allowed(path)
+        if not allowed:
+            return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
         if not os.path.exists(path) or not os.path.isdir(path):
             return jsonify({'error': 'Directory does not exist'}), 400
 
@@ -95,8 +102,11 @@ def select_folder():
     if not folder_path or not os.path.exists(folder_path):
         return jsonify({'error': 'Invalid folder path'}), 400
 
+    allowed, folder_path = is_path_allowed(folder_path)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
+
     try:
-        folder_path = os.path.abspath(folder_path)
         csv_files = []
 
         for root, dirs, files in os.walk(folder_path):
@@ -144,7 +154,9 @@ def trigger_index():
     if not filepath or not os.path.exists(filepath):
         return jsonify({'error': 'File not found'}), 404
 
-    filepath = os.path.abspath(filepath)
+    allowed, filepath = is_path_allowed(filepath)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
     status = get_indexing_status(filepath)
 
     if status['status'] == 'indexing':
@@ -164,7 +176,9 @@ def index_status():
     if not filepath or not os.path.exists(filepath):
         return jsonify({'error': 'File not found'}), 404
 
-    filepath = os.path.abspath(filepath)
+    allowed, filepath = is_path_allowed(filepath)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
     return jsonify(get_indexing_status(filepath))
 
 
@@ -178,7 +192,9 @@ def file_preview():
     if not filepath or not os.path.exists(filepath):
         return jsonify({'error': 'File not found'}), 404
 
-    filepath = os.path.abspath(filepath)
+    allowed, filepath = is_path_allowed(filepath)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
     status = get_indexing_status(filepath)
 
     if status['status'] != 'completed':
@@ -233,7 +249,9 @@ def update_delimiter():
     if not filepath or not os.path.exists(filepath) or not delimiter:
         return jsonify({'error': 'Invalid parameters'}), 400
 
-    filepath = os.path.abspath(filepath)
+    allowed, filepath = is_path_allowed(filepath)
+    if not allowed:
+        return jsonify({'error': 'Access denied outside MMAPCSV_ROOT'}), 403
     reader_cache.evict(filepath)
 
     t = threading.Thread(target=build_index, args=(filepath, delimiter, True), daemon=True)
